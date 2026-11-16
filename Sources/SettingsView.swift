@@ -43,6 +43,8 @@ struct SettingsView: View {
     /// The Notifications row's value. The switches are saved where `Notifier` reads them, which
     /// SwiftUI doesn't watch, so it's read again when their page closes and when iOS's answer changes.
     @State private var noticeSummary: String
+    /// Read by `KeepAliveWithLocation` each watcher round.
+    @AppStorage private var keepRunningWithLocation: Bool
 
     init(model: Model) {
         self.model = model
@@ -55,6 +57,7 @@ struct SettingsView: View {
         _localNetworksAllowed = AppStorage(wrappedValue: false, LocalNetworks.key, store: model.settingsDefaults)
         _onlyThroughVPN = AppStorage(wrappedValue: false, HotspotSession.onlyThroughVPNKey, store: model.settingsDefaults)
         _noticeSummary = State(initialValue: NoticeKind.summary(model.noticePermission, defaults: model.settingsDefaults))
+        _keepRunningWithLocation = AppStorage(wrappedValue: false, KeepAliveWithLocation.key, store: model.settingsDefaults)
     }
 
     var body: some View {
@@ -62,6 +65,7 @@ struct SettingsView: View {
             List {
                 PaperTitle("Settings")
                 whenToStop
+                keepRunning
                 data
                 vpn
                 yourDevices
@@ -192,6 +196,22 @@ struct SettingsView: View {
     }
 
     static let whenToStopHelp = "Idle means no device is connected and nothing goes through the proxy. Stopping saves battery, and at low battery only happens while the iPhone isn't charging. Open Tether to share again."
+
+    /// Fork only: location updates keep Tether running where the silent sound can't, see `KeepAliveWithLocation`.
+    private var keepRunning: some View {
+        Section {
+            helpText(Self.keepRunningHelp, id: "location.footer")
+            Toggle(isOn: $keepRunningWithLocation) { DashLabel("Keep running with location", note: "Through calls, Siri and alarms.") }
+                .toggleStyle(.ink)
+                .onChange(of: keepRunningWithLocation) { model.syncWithHotspot() } // asks for location now, on screen
+                .accessibilityIdentifier("sharing.location")
+        } header: {
+            header("Keep running", help: "location.footer", info: "location")
+        }
+        .paperRow()
+    }
+
+    static let keepRunningHelp = "A call, Siri or an alarm stops the silent sound that keeps Tether running, and iOS can suspend it until they're over. Location keeps it going. It uses rough location from cell towers, which costs a little battery, and Tether never reads or keeps it. Allow it Always, so Start Tether works in the background too."
 
     private var data: some View {
         Section {
