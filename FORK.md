@@ -30,7 +30,9 @@ Each one is marked "Fork only" in its doc comments.
 - **The Keychain copy of settings stays next to upstream's Backup.** One is automatic, the other a file made by hand.
   - It writes at most once a minute.
   - It doesn't put back the Local Network intro flag, since a reinstall resets that permission.
-- **Signing.** A paid Apple Developer account is the clean fix for the 7-day expiry and the app limits. Avoid shared or enterprise "signing services", which get revoked.
+- **Signing (researched 2026-12-03).** Stay on free SideStore, or pay $99 for the Apple Developer Program if the 7-day refresh gets old.
+  - Cheap certificate sellers (~$10–15 a year, e.g. RustSign) mostly give wildcard profiles, which can't carry App Groups. The widgets and Live Activity would then say No data.
+  - Sellers' certificates get revoked: there was a wave in August 2025, and KravaSign closed in March 2026. A replacement usually has a new Team ID, which strands Tether's keys in the Keychain.
 - **LiveContainer.** Not a fit for Tether, which needs its extension (widgets, Control Center button, Live Activity), App Intents, background modes and its own Keychain. Install Tether directly through SideStore and keep its app extension.
 - **Upstream PRs.** #277 (Only share through a VPN) and #278 (widgets) were merged into upstream 1.13. Upstream wants features as PRs into the current `release-x.y` branch. No Claude attribution lines on anything going upstream.
 
