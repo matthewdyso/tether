@@ -85,4 +85,16 @@ final class ShortcutReplyTests: XCTestCase {
         XCTAssertEqual(ShortcutReply.start(State(running: true, connected: 0), keptAlive: false),
                        "Tether couldn't keep running in the background. Open it once.")
     }
+
+    /// Fork only: Stop Tether's reply, and what it says when Tether is open and doesn't stop.
+    func testStopTetherSaysWhetherItStopped() {
+        XCTAssertEqual(ShortcutReply.stop(stopped: true, State(running: false, connected: 0, idleStopped: true, stoppedByYou: true)),
+                       "Tether stopped sharing. Open it, or run Start Tether, to share again.")
+        XCTAssertEqual(ShortcutReply.stop(stopped: false, State(running: false, connected: 0, idleStopped: true, stoppedByYou: true)),
+                       "Tether is stopped. Open it, or run Start Tether, to share again.")
+        XCTAssertEqual(ShortcutReply.stop(stopped: false, State(running: true, connected: 1)),
+                       "Tether is open, so it keeps sharing. Turn off Personal Hotspot to stop it.")
+        XCTAssertEqual(ShortcutReply.stop(stopped: false, State(running: false, connected: 0)),
+                       "Tether is waiting for a device on the hotspot.")
+    }
 }

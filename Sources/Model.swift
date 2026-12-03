@@ -536,6 +536,9 @@ final class Model: ObservableObject {
         session.shortcutState()
     }
 
+    /// See `HotspotSession.hotspotName`.
+    var hotspotName: String? { session.hotspotName }
+
     /// See `HotspotSession.shortcutDevices`.
     func shortcutDevices() -> [ShortcutReply.Device]? {
         session.shortcutDevices()

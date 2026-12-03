@@ -730,7 +730,8 @@ final class HotspotSession {
         return ShortcutReply.State(running: running, connected: connected.count, problem: wireGuardProblem, proxyInUse: proxyInUse,
                                    idleStopped: idleStopped != nil, stoppedByYou: idleStopped?.byYou == true,
                                    lowBattery: idleStopped?.lowBattery != nil,
-                                   keptAlive: !running || keepAlive.sounding, blockedWithoutVPN: blockedWithoutVPN)
+                                   vpn: vpnInterface != nil, keptAlive: !running || keepAlive.sounding,
+                                   blockedWithoutVPN: blockedWithoutVPN)
     }
 
     /// Every saved device for List Tether Devices (#310), connected by the server's latest read,
@@ -1146,6 +1147,9 @@ final class HotspotSession {
         guard running, server.running, let boundHost, boundHost.contains(":") else { return nil }
         return boundHost
     }
+
+    /// The name for Get Tether Status in Shortcuts, with .local. Fork only.
+    var hotspotName: String? { name }
 
     /// The iPhone's name, from the server's key. Nil until the keys are read.
     private var name: String? { devices.loaded ? HostName.name(for: devices.setup.serverPublicKey) : nil }
