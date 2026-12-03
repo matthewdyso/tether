@@ -6,6 +6,7 @@ What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/teth
 
 - `fork-main` (pushed as `main` on the fork) is upstream's `release-1.15` (`c07c338`) plus the fork's commits. Rebased on 2026-12-03; the old branch is kept locally as `backup/fork-main-pre-rebase-5`.
 - On the iPhone: build 780, from `4f1cdf9`.
+- Claude hooks (CLAUDE.md) are live and were seen firing on a resume.
 - `swift test`: 909 pass. Settings UI tests (Help, Reset day, VPN, Notifications, Region and orientation, Keep running): 28 pass, on the iPhone 18 Pro simulator, iOS 27.2.
 
 ## Fork-only features
