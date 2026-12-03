@@ -5,7 +5,8 @@ Tether.xcodeproj/
 .build/
 .swiftpm/
 Package.resolved
-.claude/
+.claude/*
+!.claude/settings.json
 __pycache__/
 .build-sim/
 .build-ui-*/
