@@ -44,6 +44,9 @@ struct TetherShortcuts: AppShortcutsProvider {
         AppShortcut(intent: TetherStatusIntent(),
                     phrases: ["Is \(.applicationName) sharing", "\(.applicationName) status"],
                     shortTitle: "Is Tether Sharing?", systemImageName: "link.circle")
+        AppShortcut(intent: StopTetherIntent(),
+                    phrases: ["Stop \(.applicationName)", "Stop sharing with \(.applicationName)"],
+                    shortTitle: "Stop Tether", systemImageName: "stop.circle")
         // Pause and Resume need a device, so they stay actions with no phrase.
         AppShortcut(intent: ListTetherDevicesIntent(),
                     phrases: ["List \(.applicationName) devices"],
@@ -164,5 +167,63 @@ struct ResumeTetherDeviceIntent: AppIntent {
         let model = Model.shared
         model.syncWithHotspot()
         return .result(dialog: "\(model.shortcutResume(device.id, named: device.name))")
+    }
+}
+
+// Fork only: Stop Tether and Get Tether Status. Upstream has the device list, Pause and Resume.
+
+/// Stops sharing until Tether is opened or Start Tether runs, for a shortcut that turns everything off.
+struct StopTetherIntent: AppIntent {
+    static let title: LocalizedStringResource = "Stop Tether"
+    static let description = IntentDescription(
+        "Stops sharing now, as Stop on a widget does. Tether shares again when it's opened or Start Tether runs. While Tether is open on screen it keeps sharing: turn off Personal Hotspot then.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<Bool> & ProvidesDialog {
+        let model = Model.shared
+        let stopped = model.stopNow()
+        let state = model.shortcutState()
+        return .result(value: stopped || !state.sharing, dialog: "\(ShortcutReply.stop(stopped: stopped, state))")
+    }
+}
+
+/// Where Tether stands, as values a shortcut can test, not only a sentence.
+struct GetTetherStatusIntent: AppIntent {
+    static let title: LocalizedStringResource = "Get Tether Status"
+    static let description = IntentDescription(
+        "Whether Tether is sharing, how many devices are connected, whether the internet goes out through a VPN, the iPhone's .local name, and the problem if there is one.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<TetherStatusEntity> {
+        let model = Model.shared
+        model.syncWithHotspot() // a cold launch for this action hasn't looked at the hotspot yet
+        return .result(value: TetherStatusEntity(model.shortcutState(), name: model.hotspotName))
+    }
+}
+
+struct TetherStatusEntity: TransientAppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Tether Status"
+
+    @Property(title: "Sharing") var sharing: Bool
+    @Property(title: "Connected Devices") var connectedDevices: Int
+    @Property(title: "Through a VPN") var vpn: Bool
+    @Property(title: "Hotspot Name") var hotspotName: String
+    @Property(title: "Problem") var problem: String
+    /// What Is Tether Sharing? says.
+    @Property(title: "Summary") var summary: String
+
+    init() {}
+
+    init(_ state: ShortcutReply.State, name: String?) {
+        sharing = state.sharing
+        connectedDevices = state.connected
+        vpn = state.vpn
+        hotspotName = name ?? ""
+        problem = state.problem?.text ?? ""
+        summary = ShortcutReply.status(state)
+    }
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(summary)")
     }
 }

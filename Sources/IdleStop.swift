@@ -69,7 +69,7 @@ struct IdleStop {
 struct IdleStopped: Equatable {
     let at: Date
     let after: IdleStop.After
-    /// Stop on a widget or in Control Center, not the idle time. Nothing is told: the person asked for it.
+    /// Stop on a widget, in Control Center or in Shortcuts, not the idle time. Nothing is told: the person asked for it.
     var byYou = false
     /// Stopped at this battery level, not the idle time, see `LowBatteryStop` (#311).
     var lowBattery: LowBatteryStop.Level? = nil
