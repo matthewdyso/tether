@@ -176,14 +176,19 @@ struct ResumeTetherDeviceIntent: AppIntent {
 struct StopTetherIntent: AppIntent {
     static let title: LocalizedStringResource = "Stop Tether"
     static let description = IntentDescription(
-        "Stops sharing now, as Stop on a widget does. Tether shares again when it's opened or Start Tether runs. While Tether is open on screen it keeps sharing: turn off Personal Hotspot then.")
+        "Stops sharing now, as Stop on a widget does. Tether shares again when it's opened or Start Tether runs. While Tether is open on screen it keeps sharing: turn off Personal Hotspot then. True once Tether is stopped.")
+    /// Not from a locked iPhone, like Stop on a widget: whoever holds it could cut every device off.
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<Bool> & ProvidesDialog {
         let model = Model.shared
         let stopped = model.stopNow()
+        // As Stop on a widget: the widgets and the Live Activity say so, and the alarm for iOS
+        // closing Tether is taken back, since a Stop by you tells nothing.
+        await model.publishWidgets(after: .control)
         let state = model.shortcutState()
-        return .result(value: stopped || !state.sharing, dialog: "\(ShortcutReply.stop(stopped: stopped, state))")
+        return .result(value: ShortcutReply.isStopped(state), dialog: "\(ShortcutReply.stop(stopped: stopped, state))")
     }
 }
 
@@ -191,34 +196,38 @@ struct StopTetherIntent: AppIntent {
 struct GetTetherStatusIntent: AppIntent {
     static let title: LocalizedStringResource = "Get Tether Status"
     static let description = IntentDescription(
-        "Whether Tether is sharing, how many devices are connected, whether the internet goes out through a VPN, the iPhone's .local name, and the problem if there is one.")
+        "Whether Tether is sharing, how many devices are connected, whether the internet goes out through a VPN, the iPhone's .local name and whether it's answered, and the problem if there is one.")
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<TetherStatusEntity> {
         let model = Model.shared
         model.syncWithHotspot() // a cold launch for this action hasn't looked at the hotspot yet
-        return .result(value: TetherStatusEntity(model.shortcutState(), name: model.hotspotName))
+        return .result(value: TetherStatusEntity(model.shortcutState(), name: model.hotspotName, answered: model.hotspotNameAnswered))
     }
 }
 
+/// Get Tether Status's answer, each part a value a shortcut can test.
 struct TetherStatusEntity: TransientAppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Tether Status"
 
     @Property(title: "Sharing") var sharing: Bool
     @Property(title: "Connected Devices") var connectedDevices: Int
     @Property(title: "Through a VPN") var vpn: Bool
-    @Property(title: "Hotspot Name") var hotspotName: String
+    /// Like tether-2a9a.local. Only answered on an IPv6-only carrier, see `nameAnswered`.
+    @Property(title: ".local Name") var hotspotName: String
+    @Property(title: ".local Name Answered") var nameAnswered: Bool
     @Property(title: "Problem") var problem: String
     /// What Is Tether Sharing? says.
     @Property(title: "Summary") var summary: String
 
     init() {}
 
-    init(_ state: ShortcutReply.State, name: String?) {
+    init(_ state: ShortcutReply.State, name: String?, answered: Bool) {
         sharing = state.sharing
         connectedDevices = state.connected
         vpn = state.vpn
         hotspotName = name ?? ""
+        nameAnswered = answered
         problem = state.problem?.text ?? ""
         summary = ShortcutReply.status(state)
     }

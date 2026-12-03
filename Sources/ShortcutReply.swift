@@ -58,13 +58,17 @@ enum ShortcutReply {
         }
     }
 
-    /// After Stop Tether. `stopped` is whether it stopped now. Tether open on screen doesn't stop, see
-    /// `Model.stopNow`: there, turning off Personal Hotspot is what stops it. Fork only.
+    /// After Stop Tether. `stopped` is whether it stopped sharing now. From the background a Stop
+    /// always leaves Tether stopped, sharing or not, see `HotspotSession.stopNow`. Tether open on
+    /// screen doesn't stop: there, turning off Personal Hotspot is what stops it. Fork only.
     static func stop(stopped: Bool, _ state: State) -> String {
         if stopped { return "Tether stopped sharing. Open it, or run Start Tether, to share again." }
-        if state.stoppedByYou || state.idleStopped || state.lowBattery || !state.running { return status(state) }
-        return "Tether is open, so it keeps sharing. Turn off Personal Hotspot to stop it."
+        if isStopped(state) { return status(state) }
+        return "Tether is open, so it doesn't stop. Turn off Personal Hotspot to stop sharing."
     }
+
+    /// Tether stays stopped until it's opened or started: what Stop Tether gives a shortcut.
+    static func isStopped(_ state: State) -> Bool { state.stoppedByYou || state.idleStopped || state.lowBattery }
 
     /// One device in Tether's list, for List Tether Devices and the device picker in Pause and
     /// Resume Tether Device (#310). `status` is what its row says, see `DeviceStatus.label`.

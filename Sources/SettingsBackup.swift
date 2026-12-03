@@ -17,9 +17,19 @@ final class SettingsBackup {
     private let log: (String) -> Void
     /// The last copy saved, so an unchanged round writes nothing.
     private var saved: Data?
+    /// When the copy was last written: the data counts change nearly every round while devices
+    /// use data, so the Keychain is written at most once a minute.
+    private var savedAt: Date?
+    private let now: () -> Date
+    static let saveEvery: TimeInterval = 60
+    /// Flags that stand for an iOS permission, which a reinstall resets: put back, Tether would skip
+    /// asking on screen first (the Local Network intro, #92).
+    static let notCopied: Set<String> = [LocalNetworkIntro.key]
 
     /// `domain` is the settings' own, the app's bundle identifier for `.standard`.
-    init(defaults: UserDefaults, domain: String, store: SecretStore, log: @escaping (String) -> Void = { _ in }) {
+    init(defaults: UserDefaults, domain: String, store: SecretStore, log: @escaping (String) -> Void = { _ in },
+         now: @escaping () -> Date = Date.init) {
+        self.now = now
         self.defaults = defaults
         self.domain = domain
         self.store = store
@@ -34,9 +44,14 @@ final class SettingsBackup {
         // Locked since a restart: not known yet, so neither put back nor marked, and `save` waits.
         let loaded: Data?
         do { loaded = try store.load() } catch { return false }
-        guard let data = loaded, !data.isEmpty,
-              let copy = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
+        guard let data = loaded, !data.isEmpty else {
             defaults.set(true, forKey: Self.marker) // nothing to put back: a first launch
+            return false
+        }
+        guard let copy = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
+            // The next save replaces it with the settings as they are.
+            log("the settings' copy in the Keychain couldn't be read, so nothing was put back")
+            defaults.set(true, forKey: Self.marker)
             return false
         }
         for (key, value) in copy { defaults.set(value, forKey: key) }
@@ -53,13 +68,16 @@ final class SettingsBackup {
             restoreIfLost()
             guard defaults.bool(forKey: Self.marker) else { return }
         }
+        if let savedAt, now().timeIntervalSince(savedAt) < Self.saveEvery { return }
         var settings = defaults.persistentDomain(forName: domain) ?? [:]
         settings[Self.marker] = nil
+        for key in Self.notCopied { settings[key] = nil }
         guard let data = try? PropertyListSerialization.data(fromPropertyList: settings, format: .binary, options: 0),
               data != saved else { return }
         do {
             try store.save(data)
             saved = data
+            savedAt = now()
         } catch {
             log("settings couldn't be copied to the Keychain: \(error)")
         }

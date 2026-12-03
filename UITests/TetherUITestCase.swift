@@ -418,7 +418,7 @@ class TetherUITestCase: XCTestCase {
         return element.identifier.isEmpty || element.identifier == element.label
     }
     /// Tether's elements in `Theme.secondary` or `Theme.danger`, whose contrast PaletteTests checks on every background.
-    static let checkedColours: Set<String> = ["device.remove", "add.airdrop", "add.router", "notices.footer", "sharing.footer", "data.footer", "vpn.footer", "settings.logFooter", "add.proxy.result", "proxy.off"]
+    static let checkedColours: Set<String> = ["device.remove", "add.airdrop", "add.router", "notices.footer", "sharing.footer", "data.footer", "vpn.footer", "location.footer", "settings.logFooter", "add.proxy.result", "proxy.off"]
 
     /// The audit without contrast, for a screen that is scrolled (see `audit`).
     var structuralAudit: XCUIAccessibilityAuditType {

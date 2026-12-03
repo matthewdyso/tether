@@ -4,7 +4,7 @@ import CoreLocation
 /// iOS doesn't suspend an app that gets them, and a call, Siri or an alarm, which take the sound,
 /// leave them running. They start and stop with the sound, by `KeepAlivePolicy`, so the idle stop
 /// and the 10 minutes without a hotspot stop them too. Only the rough location from cell towers,
-/// which costs little battery, and Tether never reads or keeps it. Fine for a personally installed
+/// which costs a little battery, and Tether never reads or keeps it. Fine for a personally installed
 /// app; App Store review would reject it, like the sound.
 final class KeepAliveWithLocation: NSObject, KeepAliveSound, CLLocationManagerDelegate {
     /// Settings > Keep running with location, off at first.
@@ -34,7 +34,7 @@ final class KeepAliveWithLocation: NSObject, KeepAliveSound, CLLocationManagerDe
     }
 
     var playing: Bool { sound.playing }
-    /// Something keeps Tether running now: the sound, or location during a call.
+    /// Something keeps Tether running now: the sound, or location updates iOS still allows.
     var sounding: Bool { sound.sounding || locating }
     func takeInterruption() -> Bool { sound.takeInterruption() }
 
@@ -64,23 +64,47 @@ final class KeepAliveWithLocation: NSObject, KeepAliveSound, CLLocationManagerDe
             // Always: Start Tether wakes it in the background, where While Using can't start updates.
             manager.requestAlwaysAuthorization()
         case .denied, .restricted:
-            if !refusalLogged { log("location can't keep Tether running: it isn't allowed in Settings > Privacy > Location Services") }
+            if !refusalLogged { log("location can't keep Tether running: it isn't allowed in Settings > Privacy & Security > Location Services") }
             refusalLogged = true
+        case .authorizedWhenInUse:
+            // Updates started on screen go on in the background, but a background start gets none.
+            // Ask once more for Always: iOS offers it after While Using.
+            manager.requestAlwaysAuthorization()
+            startUpdates()
         default:
-            manager.allowsBackgroundLocationUpdates = true
-            manager.showsBackgroundLocationIndicator = true
-            manager.startUpdatingLocation()
-            locating = true
-            refusalLogged = false
-            log("location keeps Tether running too, through calls")
+            startUpdates()
         }
     }
 
+    private func startUpdates() {
+        manager.allowsBackgroundLocationUpdates = true
+        manager.showsBackgroundLocationIndicator = true
+        manager.startUpdatingLocation()
+        locating = true
+        refusalLogged = false
+        log("location keeps Tether running too, through calls")
+    }
+
+    /// Updates iOS no longer gives keep nothing running: `sounding` mustn't say they do.
+    private func lost(_ why: String) {
+        guard locating else { return }
+        manager.stopUpdatingLocation()
+        manager.allowsBackgroundLocationUpdates = false
+        locating = false
+        log("location no longer keeps Tether running: \(why)")
+    }
+
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        if wanted, !locating { follow(want: true) }
+        switch manager.authorizationStatus {
+        case .denied, .restricted: lost("it was turned off in Settings > Privacy & Security > Location Services")
+        default: if wanted, !locating { follow(want: true) }
+        }
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {} // never read
 
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        // Denied comes when the permission went; other errors are passing and updates go on.
+        if (error as? CLError)?.code == .denied { lost("iOS refused location") }
+    }
 }

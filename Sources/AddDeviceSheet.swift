@@ -454,7 +454,8 @@ struct AddDeviceSheet: View {
     @ViewBuilder private func config(_ progress: AddDeviceProgress) -> some View {
         if let device = progress.device {
             note("\(device.name) has it")
-        } else if let ready = model.wireGuardReady, let config = model.wireGuardConfig(for: ready) {
+        } else if let ready = model.wireGuardReady, let config = model.wireGuardConfig(for: ready, named: kind == .phone) {
+            // Fork only: a phone's code names the iPhone on an IPv6 hotspot; a router's file keeps the address.
             let code = ReadyCode.for(config)
             VStack(alignment: .leading, spacing: 14) {
                 if dynamicTypeSize.isAccessibilitySize {

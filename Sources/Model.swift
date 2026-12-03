@@ -538,6 +538,7 @@ final class Model: ObservableObject {
 
     /// See `HotspotSession.hotspotName`.
     var hotspotName: String? { session.hotspotName }
+    var hotspotNameAnswered: Bool { session.hotspotNameAnswered }
 
     /// See `HotspotSession.shortcutDevices`.
     func shortcutDevices() -> [ShortcutReply.Device]? {
@@ -801,8 +802,8 @@ final class Model: ObservableObject {
         session.newConfig(peer)
     }
 
-    func wireGuardConfig(for ready: WireGuardSetup.Ready) -> String? {
-        session.wireGuardConfig(for: ready)
+    func wireGuardConfig(for ready: WireGuardSetup.Ready, named: Bool = true) -> String? {
+        session.wireGuardConfig(for: ready, named: named)
     }
 
     /// Continue on the screen before iOS asks: the check that makes it ask runs now.

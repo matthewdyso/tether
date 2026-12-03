@@ -922,6 +922,65 @@ final class HotspotSessionTests: XCTestCase {
         XCTAssertEqual(session.wireGuardPeers.map(\.host), [a])
     }
 
+    /// Fork only: the sheet showed the code with the address before mDNS answered, then with the
+    /// name. The device may have scanned either, so it's saved on the address it reached, and its
+    /// row asks for a new config once the address changes, rather than going quiet.
+    func testACodeShownWithTheAddressFirstIsSavedOnTheAddress() throws {
+        let host = FakeHostName()
+        host.confirms = false
+        names = host
+        makeSession()
+        let a = "2607:fb91:88a2:e822::a", b = "2607:fb91:88a3:1234::b"
+        address = a
+        session.syncWithHotspot()
+        session.openAddWindow()
+        let ready = try XCTUnwrap(session.wireGuardReady)
+        XCTAssertTrue(try XCTUnwrap(session.wireGuardConfig(for: ready)).contains("Endpoint = [\(a)]:51820\n"), "not answered yet")
+        host.confirms = true
+        XCTAssertTrue(try XCTUnwrap(session.wireGuardConfig(for: ready)).contains("Endpoint = \(name()):51820\n"), "drawn again")
+        server.connected = [ready.address]
+        server.endpoints = [ready.address: "[2607:fb91:88a2:e822::99]:51820"]
+        session.sampleTraffic()
+        XCTAssertEqual(session.wireGuardPeers.map(\.host), [a])
+        server.connected = []
+        address = b
+        session.syncWithHotspot()
+        session.sampleTraffic()
+        XCTAssertTrue(session.needsNewConfig(try XCTUnwrap(session.wireGuardPeers.first)))
+    }
+
+    /// Fork only: a new config for a device on an old IPv6 address names the iPhone, and the device
+    /// keeps its id, name and limit, now on the name.
+    func testANewConfigOnAnIPv6HotspotMovesTheDeviceToTheName() throws {
+        names = FakeHostName()
+        var saved = WireGuardSetup.new()
+        let ipad = try XCTUnwrap(saved.addPeer(name: "iPad", host: "2607:fb91:1111:2222::1"))
+        saved.limitPeer(ipad.id, 10_000_000_000)
+        makeSession(saved: saved)
+        let a = "2607:fb91:88a2:e822::a", b = "2607:fb91:88a3:1234::b"
+        address = a
+        session.syncWithHotspot()
+        XCTAssertTrue(session.needsNewConfig(try XCTUnwrap(session.wireGuardPeers.first)), "on an old address")
+        session.openAddWindow(replacing: ipad.id)
+        let ready = try XCTUnwrap(session.wireGuardReady)
+        XCTAssertTrue(try XCTUnwrap(session.wireGuardConfig(for: ready)).contains("Endpoint = \(name()):51820\n"))
+        server.connected = [ready.address]
+        server.endpoints = [ready.address: "[2607:fb91:88a2:e822::99]:51820"]
+        session.sampleTraffic()
+        let peer = try XCTUnwrap(session.wireGuardPeers.first)
+        XCTAssertEqual(session.wireGuardPeers.count, 1, "not a second device")
+        XCTAssertEqual(peer.id, ipad.id)
+        XCTAssertEqual(peer.name, "iPad")
+        XCTAssertEqual(peer.limit, 10_000_000_000)
+        XCTAssertEqual(peer.host, name())
+        XCTAssertNil(session.replacing)
+        server.connected = []
+        address = b
+        session.syncWithHotspot()
+        session.sampleTraffic()
+        XCTAssertFalse(session.needsNewConfig(try XCTUnwrap(session.wireGuardPeers.first)), "the name follows")
+    }
+
     func testAConnectedDeviceOnTheNameKeepsIt() throws {
         names = FakeHostName()
         makeSession()
@@ -2159,6 +2218,7 @@ final class HotspotSessionTests: XCTestCase {
         XCTAssertNotNil(server.lastSetup?.serverPeers.first { $0.id == ipad.id }?.paused, "no VPN: kept out")
         XCTAssertNil(devices.setup.peers.first { $0.id == ipad.id }?.paused, "the saved device isn't paused")
         XCTAssertTrue(session.shortcutState().blockedWithoutVPN)
+        XCTAssertFalse(session.shortcutState().vpn)
         server.connected = [ipad.address]
         session.sampleTraffic()
         XCTAssertEqual(session.connectedNow, [ipad.address], "kept out, but there, and through by itself once a VPN is on")
@@ -2166,6 +2226,7 @@ final class HotspotSessionTests: XCTestCase {
         vpn = "utun5"
         session.checkVPN()
         XCTAssertFalse(session.blockedWithoutVPN)
+        XCTAssertTrue(session.shortcutState().vpn, "Get Tether Status says Through a VPN")
         XCTAssertEqual(session.vpnInterface, "utun5")
         XCTAssertNil(server.lastSetup?.serverPeers.first { $0.id == ipad.id }?.paused, "a VPN: let through again")
         session.sampleTraffic()

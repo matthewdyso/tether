@@ -5,6 +5,7 @@ final class SettingsBackupTests: XCTestCase {
     private let domain = "SettingsBackupTests"
     private var defaults: UserDefaults!
     private var store: InMemorySecrets!
+    private var clock = Date(timeIntervalSince1970: 1_800_000_000)
 
     override func setUp() {
         super.setUp()
@@ -18,7 +19,9 @@ final class SettingsBackupTests: XCTestCase {
         super.tearDown()
     }
 
-    private func backup() -> SettingsBackup { SettingsBackup(defaults: defaults, domain: domain, store: store) }
+    private func backup() -> SettingsBackup {
+        SettingsBackup(defaults: defaults, domain: domain, store: store, now: { [unowned self] in clock })
+    }
 
     /// An install that drops the app's data drops the settings too. The next launch puts them back.
     func testSettingsComeBackAfterTheAppsDataIsReset() {
@@ -53,8 +56,38 @@ final class SettingsBackupTests: XCTestCase {
         defaults.set("quad9", forKey: "dns")
         b.save()
         store.data = Data("sentinel".utf8)
+        clock += SettingsBackup.saveEvery
         b.save()
         XCTAssertEqual(store.data, Data("sentinel".utf8))
+    }
+
+    /// The data counts change nearly every round: a change is written at most once a minute.
+    func testAChangeIsWrittenAtMostOnceAMinute() throws {
+        let b = backup()
+        b.restoreIfLost()
+        defaults.set("quad9", forKey: "dns")
+        b.save()
+        let first = store.data
+        defaults.set("adguard", forKey: "dns")
+        clock += 10
+        b.save()
+        XCTAssertEqual(store.data, first, "not yet")
+        clock += SettingsBackup.saveEvery
+        b.save()
+        XCTAssertNotEqual(store.data, first)
+    }
+
+    /// The Local Network intro stands for iOS's permission, which a reinstall resets: it isn't put back.
+    func testTheLocalNetworkIntroIsntPutBack() {
+        let first = backup()
+        first.restoreIfLost()
+        defaults.set(true, forKey: LocalNetworkIntro.key)
+        defaults.set("quad9", forKey: "dns")
+        first.save()
+        defaults.removePersistentDomain(forName: domain)
+        XCTAssertTrue(backup().restoreIfLost())
+        XCTAssertFalse(defaults.bool(forKey: LocalNetworkIntro.key))
+        XCTAssertEqual(defaults.string(forKey: "dns"), "quad9")
     }
 
     /// Locked after a restart, the copy can't be read: the empty settings mustn't replace it, and it's
@@ -77,5 +110,31 @@ final class SettingsBackupTests: XCTestCase {
         locked.failing = false
         b.save()
         XCTAssertEqual(defaults.string(forKey: "dns"), "quad9", "put back once it can be read")
+    }
+
+    /// The first launch of this build on an install that has settings but no copy yet keeps them,
+    /// and the next round copies them.
+    func testAnUpdateKeepsItsSettingsAndCopiesThem() throws {
+        defaults.set("quad9", forKey: "dns")
+        let first = backup()
+        XCTAssertFalse(first.restoreIfLost())
+        XCTAssertEqual(defaults.string(forKey: "dns"), "quad9")
+        first.save()
+        defaults.removePersistentDomain(forName: domain)
+        XCTAssertTrue(backup().restoreIfLost())
+        XCTAssertEqual(defaults.string(forKey: "dns"), "quad9")
+    }
+
+    /// A copy that can't be read puts nothing back, and the next save replaces it.
+    func testAnUnreadableCopyIsReplaced() throws {
+        try store.save(Data("not a property list".utf8))
+        defaults.set("quad9", forKey: "dns")
+        let first = backup()
+        XCTAssertFalse(first.restoreIfLost())
+        XCTAssertEqual(defaults.string(forKey: "dns"), "quad9")
+        first.save()
+        defaults.removePersistentDomain(forName: domain)
+        XCTAssertTrue(backup().restoreIfLost())
+        XCTAssertEqual(defaults.string(forKey: "dns"), "quad9")
     }
 }

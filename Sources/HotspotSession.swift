@@ -202,9 +202,11 @@ final class HotspotSession {
     private var clockDay: Date? { willSet { willChange() } }
     /// mDNS for the iPhone's name on IPv6, see `HostName`. Nil gives the devices the address itself.
     private let hostName: HostNamePublishing?
-    /// The device and host of the last QR code's config, so a device that connects with a code that
-    /// named the iPhone is saved on the name, see `claimReady`.
-    private var codeGiven: (address: String, host: String)?
+    /// The ready code's key and the host of the config Add a device showed for it (the QR code
+    /// and the shared file), so a device that connects with it is saved on the name, see `claimReady`.
+    /// `mixed` once the sheet showed that code with the address too: the device may have scanned
+    /// either, so it's saved on the address it reached, and its row asks for a new config after a change.
+    private var codeGiven: (key: Data, host: String, mixed: Bool)?
     /// What the cellular data has, like "pdp_ip0: IPv6, data line: LTE", read for the log when the
     /// hotspot goes away (#191).
     private let cellular: @MainActor () -> String
@@ -809,7 +811,7 @@ final class HotspotSession {
         return wireGuardPeers.filter { connected.contains($0.address) }
     }
 
-    /// Stop on a widget or in Control Center: stops sharing now, as the idle stop does, and stays
+    /// Stop on a widget, in Control Center or in Shortcuts: stops sharing now, as the idle stop does, and stays
     /// stopped with the hotspot on until Tether is opened or started again (`wake`). The sound stops,
     /// so iOS suspends Tether. Says whether it was sharing. Not while Tether is on screen, where
     /// nothing stops it but the hotspot, like the idle stop: opening it is what starts it again.
@@ -818,7 +820,7 @@ final class HotspotSession {
         if sceneActive { ignoreStop() }
         guard !sceneActive, idleStopped == nil else { return false }
         let was = running
-        log("stopped from a widget, until Tether is opened or started")
+        log("stopped by you (a widget, Control Center or Shortcuts), until Tether is opened or started")
         stop(IdleStopped(at: now(), after: idleStopAfter(), byYou: true))
         return was
     }
@@ -1257,7 +1259,8 @@ final class HotspotSession {
 
     /// The iPhone's name for a client that reached the page over IPv6, while mDNS answers it with the
     /// address Tether listens on: the page then offers a Mac a config for it, which survives a new
-    /// address (#65). Every other config keeps the address. An iPad's Safari says it's a Mac, so the
+    /// address (#65). In the fork the QR code names the iPhone too, see `wireGuardConfig(for:)`; the
+    /// page's usual download keeps the address. An iPad's Safari says it's a Mac, so the
     /// page can't tell them apart, and whether WireGuard on an iPhone or iPad finds a .local name is
     /// still to be tried. Over IPv4, 172.20.10.1 never changes anyway.
     private func name(for client: String) -> String? {
@@ -1271,8 +1274,11 @@ final class HotspotSession {
         return boundHost
     }
 
-    /// The name for Get Tether Status in Shortcuts, with .local. Fork only.
+    /// The name for Get Tether Status in Shortcuts, with .local, whether or not mDNS answers it now.
+    /// Fork only.
     var hotspotName: String? { name }
+    /// mDNS answers `hotspotName` with the address Tether listens on: only on an IPv6-only carrier.
+    var hotspotNameAnswered: Bool { publishedName != nil }
 
     /// The iPhone's name, from the server's key. Nil until the keys are read.
     private var name: String? { devices.loaded ? HostName.name(for: devices.setup.serverPublicKey) : nil }
@@ -1318,14 +1324,20 @@ final class HotspotSession {
         return boundHosts.contains(host) ? nil : .oldAddress
     }
 
-    /// The QR code's config. None while there's no `deviceHost`, so no config is made that can't connect.
-    /// On a carrier that gives the iPhone IPv6 only it names the iPhone while mDNS answers the name,
-    /// as the page's config for a Mac does, so the device keeps connecting after the next cellular
-    /// session's new address (#65). Fork only: upstream keeps the address here until .local names
-    /// are tried on more devices.
-    func wireGuardConfig(for ready: WireGuardSetup.Ready) -> String? {
-        let host = codeHost
-        codeGiven = host.map { (ready.address, $0) }
+    /// The config of the QR code and the shared file. None while there's no `deviceHost`, so no config
+    /// is made that can't connect. On a carrier that gives the iPhone IPv6 only it names the iPhone
+    /// while mDNS answers the name, as the page's config for a Mac does, so the device keeps
+    /// connecting after the next cellular session's new address (#65). Fork only: upstream keeps the
+    /// address here. WireGuard for Android finds .local names from Android 12; `named` false, for the
+    /// file a travel router imports, keeps the address, since a router has no mDNS lookup.
+    func wireGuardConfig(for ready: WireGuardSetup.Ready, named: Bool = true) -> String? {
+        guard let host = named ? codeHost : deviceHost else { return nil }
+        // By the key, not the address: a new code can take the same address.
+        if let given = codeGiven, given.key == ready.publicKey {
+            codeGiven = (ready.publicKey, host, given.mixed || given.host != host)
+        } else {
+            codeGiven = (ready.publicKey, host, false)
+        }
         return wireGuardConfig(for: ready, host: host)
     }
 
@@ -1518,7 +1530,7 @@ final class HotspotSession {
               end == nil || reached.lastHandshake.map({ $0 < end!.wholeSecondsDown }) ?? true,
               let reachedAt = host(reachedFrom: reached.endpoint) else { return }
         // A code that named the iPhone is saved on the name: over IPv6 a handshake can't tell them apart.
-        let named = codeGiven.flatMap { $0.address == ready.address && HostName.isName($0.host) && reachedAt.contains(":") ? $0.host : nil }
+        let named = codeGiven.flatMap { $0.key == ready.publicKey && !$0.mixed && HostName.isName($0.host) && reachedAt.contains(":") ? $0.host : nil }
         guard devices.claimReady(address: ready.address, host: named ?? reachedAt, replacing: replacing) else { return }
         log(replacing == nil ? "WireGuard: a new device connected with the QR code" : "WireGuard: a device connected with its new config")
         if let id = replacing { monthlyUsage.newCounters(id) }
