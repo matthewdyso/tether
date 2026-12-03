@@ -62,7 +62,12 @@ Each one is marked "Fork only" in its doc comments.
   - The iPhone must be on Wi-Fi with SideStore's LocalDevVPN on.
   - When the iPhone lists as "connected" rather than "available (paired)", pass `DEVICE=<udid>`.
   - `IPA=path` sends a build made before.
-- **Claude hooks:** see CLAUDE.md. The `.claude/` line in `.gitignore` became `.claude/*` with `!.claude/settings.json`, so that file can be committed. Keep this on a rebase.
+- **Claude hooks** (`.claude/settings.json`, scripts in `scripts/claude/`):
+  - `session-context.sh` runs on start, resume and compaction. It prints this file, the fork commits' subjects since the newest `origin/release-*`, the newest commit's body and the uncommitted files.
+  - `stop-check.sh` runs when Claude stops. If commits are newer than this file's last commit, it asks once to update and commit it. `stop_hook_active` keeps it from looping.
+  - Keep `session-context.sh` output under about 10 KB. Past that, Claude Code saves it to a file and shows only a 2 KB preview. The first version printed every commit body (10.1 KB) and got cut off, so it's now capped at 9 KB. Keep this file short for the same reason.
+  - After editing `.claude/settings.json`, open `/hooks` once or restart (`/exit`, then `claude -c`) so Claude Code reloads it. Test a script by piping JSON into it, e.g. `echo '{"stop_hook_active":false}' | scripts/claude/stop-check.sh`.
+  - `.gitignore`'s `.claude/` line became `.claude/*` with `!.claude/settings.json`, so the settings can be committed. Keep this on a rebase.
 - **Rebase onto a new upstream release:**
   - Branch from `origin/release-x.y` and cherry-pick the fork commits.
   - Drop what upstream now has.
