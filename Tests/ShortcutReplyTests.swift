@@ -86,15 +86,23 @@ final class ShortcutReplyTests: XCTestCase {
                        "Tether couldn't keep running in the background. Open it once.")
     }
 
-    /// Fork only: Stop Tether's reply, and what it says when Tether is open and doesn't stop.
+    /// Fork only: Stop Tether's reply, and what it gives a shortcut. From the background a Stop always
+    /// leaves Tether stopped; open on screen it doesn't stop, hotspot on or not.
     func testStopTetherSaysWhetherItStopped() {
-        XCTAssertEqual(ShortcutReply.stop(stopped: true, State(running: false, connected: 0, idleStopped: true, stoppedByYou: true)),
+        XCTAssertEqual(ShortcutReply.stop(stopped: true, State(running: true, connected: 0, idleStopped: true, stoppedByYou: true)),
                        "Tether stopped sharing. Open it, or run Start Tether, to share again.")
         XCTAssertEqual(ShortcutReply.stop(stopped: false, State(running: false, connected: 0, idleStopped: true, stoppedByYou: true)),
                        "Tether is stopped. Open it, or run Start Tether, to share again.")
-        XCTAssertEqual(ShortcutReply.stop(stopped: false, State(running: true, connected: 1)),
-                       "Tether is open, so it keeps sharing. Turn off Personal Hotspot to stop it.")
-        XCTAssertEqual(ShortcutReply.stop(stopped: false, State(running: false, connected: 0)),
-                       "Tether is waiting for a device on the hotspot.")
+        let open = "Tether is open, so it doesn't stop. Turn off Personal Hotspot to stop sharing."
+        XCTAssertEqual(ShortcutReply.stop(stopped: false, State(running: true, connected: 1)), open)
+        XCTAssertEqual(ShortcutReply.stop(stopped: false, State(running: false, connected: 0)), open)
+    }
+
+    func testStopTetherGivesTrueOnlyOnceTetherIsStopped() {
+        XCTAssertTrue(ShortcutReply.isStopped(State(running: true, connected: 0, stoppedByYou: true)))
+        XCTAssertTrue(ShortcutReply.isStopped(State(running: true, connected: 0, idleStopped: true)))
+        XCTAssertTrue(ShortcutReply.isStopped(State(running: true, connected: 0, lowBattery: true)))
+        XCTAssertFalse(ShortcutReply.isStopped(State(running: false, connected: 0)), "open with the hotspot off: it shares once it's on")
+        XCTAssertFalse(ShortcutReply.isStopped(State(running: true, connected: 0, problem: .portTaken)))
     }
 }

@@ -201,7 +201,7 @@ struct SettingsView: View {
     private var keepRunning: some View {
         Section {
             helpText(Self.keepRunningHelp, id: "location.footer")
-            Toggle(isOn: $keepRunningWithLocation) { DashLabel("Keep running with location", note: "Through calls, Siri and alarms.") }
+            Toggle(isOn: $keepRunningWithLocation) { DashLabel("Keep running with location", note: "Through calls, Siri and alarms too.") }
                 .toggleStyle(.ink)
                 .onChange(of: keepRunningWithLocation) { model.syncWithHotspot() } // asks for location now, on screen
                 .accessibilityIdentifier("sharing.location")
@@ -211,7 +211,7 @@ struct SettingsView: View {
         .paperRow()
     }
 
-    static let keepRunningHelp = "A call, Siri or an alarm stops the silent sound that keeps Tether running, and iOS can suspend it until they're over. Location keeps it going. It uses rough location from cell towers, which costs a little battery, and Tether never reads or keeps it. Allow it Always, so Start Tether works in the background too."
+    static let keepRunningHelp = "A call, Siri or an alarm can take the silent sound for a while, and iOS may suspend Tether then. Location keeps it going. It uses rough location from cell towers, which costs a little battery, and Tether never reads or keeps it. Pick Allow While Using App, then Always when iOS asks, so Start Tether works in the background too."
 
     private var data: some View {
         Section {
