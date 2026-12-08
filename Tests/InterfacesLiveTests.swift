@@ -9,6 +9,7 @@ import XCTest
 ///     TETHER_LIVE_VPN=none swift test --filter InterfacesLiveTests     # no VPN on
 ///     TETHER_LIVE_VPN=utun swift test --filter InterfacesLiveTests     # a VPN carries both families
 ///     TETHER_LIVE_VPN=ipv4only swift test --filter InterfacesLiveTests # a VPN carries IPv4 only
+///     TETHER_LIVE_VPN=blocks swift test --filter InterfacesLiveTests   # one family, the other blocked
 ///
 /// It prints the interfaces and every probe's route, so a reading that's wrong shows why.
 final class InterfacesLiveTests: XCTestCase {
@@ -22,8 +23,15 @@ final class InterfacesLiveTests: XCTestCase {
         // No NAT64 prefix on a Mac with IPv4; the reading then probes only the four addresses.
         let reading = Interfaces.reading(nat64: { nil })
         print("reading: vpn \(reading.vpn ?? "none"), only \(reading.onlyFamily?.rawValue ?? "-")")
+        print("probes: \(reading.probes)")
+        XCTAssertFalse(reading.probes.isEmpty, "the log says why")
         switch expect {
-        case "none": XCTAssertNil(reading.vpn, "no VPN is on")
+        case "none":
+            XCTAssertNil(reading.vpn, "no VPN is on")
+            XCTAssertNil(reading.blocksOther)
+        case "blocks":
+            XCTAssertNil(reading.vpn)
+            XCTAssertNotNil(reading.blocksOther, "a tunnel carries one family and blocks the other")
         case "ipv4only":
             XCTAssertNil(reading.vpn)
             XCTAssertEqual(reading.onlyFamily, .ipv4, "a VPN that carries IPv4 only is told apart from none")
@@ -54,5 +62,60 @@ final class InterfacesRecordedTests: XCTestCase {
         ]
         let reading = Interfaces.reading(nat64: { nil }, addresses: addresses, route: { routes[$0] ?? .unknown })
         XCTAssertEqual(reading, Interfaces.Reading())
+    }
+}
+
+/// A tunnel that carries one family and blocks the other (fork only), as recorded on the Mac on
+/// 2026-12-08 with WireGuard's tunnel to Tether on: Address 10.7.0.2/32 only, AllowedIPs ::/0, so
+/// IPv6 finds no route while the Mac's Wi-Fi has IPv6. Proton VPN on iOS, which turns IPv6 off,
+/// reads the same on an IPv6-only carrier.
+final class InterfacesBlockingTests: XCTestCase {
+    private let addresses = [
+        "en0: 2600:4041:583c:c400:b477:5a9:5519:aad6", "en0: 192.168.1.174", "utun7: 10.7.0.2",
+        "ipsec0: 2607:fb91:2cf4:84db:75bc:35f4:74c4:229b",
+    ]
+
+    private func reading(_ routes: [String: Interfaces.Route], addresses: [String]? = nil) -> Interfaces.Reading {
+        Interfaces.reading(nat64: { nil }, addresses: addresses ?? self.addresses, route: { routes[$0] ?? .unknown })
+    }
+
+    func testATunnelForIPv4ThatBlocksIPv6IsNamed() {
+        let read = reading(["1.1.1.1": .local("10.7.0.2"), "151.101.0.1": .local("10.7.0.2"),
+                            "2606:4700:4700::1111": .none, "2a04:4e42::1": .none])
+        XCTAssertNil(read.vpn, "not at once: the session waits for it to hold")
+        XCTAssertNil(read.onlyFamily)
+        XCTAssertEqual(read.blocksOther, "utun7")
+    }
+
+    /// One IPv6 probe leaves on Wi-Fi: IPv6 isn't blocked, it goes around the tunnel.
+    func testOneProbeAroundTheTunnelIsntBlocking() {
+        let read = reading(["1.1.1.1": .local("10.7.0.2"), "151.101.0.1": .local("10.7.0.2"),
+                            "2606:4700:4700::1111": .none, "2a04:4e42::1": .local("2600:4041:583c:c400:b477:5a9:5519:aad6")])
+        XCTAssertNil(read.vpn)
+        XCTAssertNil(read.blocksOther)
+    }
+
+    /// IPv4 itself goes out on Wi-Fi: no tunnel carries anything.
+    func testNoRouteWithoutATunnelIsntBlocking() {
+        let read = reading(["1.1.1.1": .local("192.168.1.174"), "151.101.0.1": .local("192.168.1.174"),
+                            "2606:4700:4700::1111": .none, "2a04:4e42::1": .none])
+        XCTAssertNil(read.blocksOther)
+    }
+
+    /// A probe whose question failed (unknown, not no route) says nothing about blocking.
+    func testAnUnknownRouteIsntBlocking() {
+        let read = reading(["1.1.1.1": .local("10.7.0.2"), "151.101.0.1": .local("10.7.0.2"),
+                            "2606:4700:4700::1111": .none, "2a04:4e42::1": .unknown])
+        XCTAssertNil(read.blocksOther)
+    }
+
+    /// An iPhone with no IPv6 address of its own: no route is the answer, and the tunnel is a VPN at
+    /// once, as before.
+    func testWithoutIPv6OfItsOwnTheTunnelIsAVPNAtOnce() {
+        let read = reading(["1.1.1.1": .local("10.7.0.2"), "151.101.0.1": .local("10.7.0.2"),
+                            "2606:4700:4700::1111": .none, "2a04:4e42::1": .none],
+                           addresses: ["en0: 192.168.1.174", "utun7: 10.7.0.2"])
+        XCTAssertEqual(read.vpn, "utun7")
+        XCTAssertNil(read.blocksOther)
     }
 }

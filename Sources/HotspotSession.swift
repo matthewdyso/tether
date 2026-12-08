@@ -257,6 +257,24 @@ final class HotspotSession {
     /// The interface the iPhone's internet goes out through when it's a VPN's, like utun5, nil when
     /// it isn't, see `Interfaces.internetVPN`. Read each round and when the network changes.
     private(set) var vpnInterface: String? { willSet { willChange() } }
+    /// The probes' line last logged, see `checkVPN`. Fork only.
+    private var vpnProbesSaid = ""
+    /// A tunnel that blocks the other family, and since when every reading has said so. Fork only.
+    private var blockingSince: (tunnel: String, at: Date)?
+    /// How long a tunnel that blocks the other family must hold before it counts: a route that fails
+    /// for a moment (#330) comes back within seconds. Fork only.
+    static let blockingHolds: TimeInterval = 20
+
+    /// The tunnel that blocks the other family, once every reading for `blockingHolds` has said so;
+    /// nil before, and as soon as one doesn't. Fork only.
+    private func heldBlockingTunnel(_ tunnel: String?) -> String? {
+        guard let tunnel else {
+            blockingSince = nil
+            return nil
+        }
+        if blockingSince?.tunnel != tunnel { blockingSince = (tunnel, now()) }
+        return now().timeIntervalSince(blockingSince!.at) >= Self.blockingHolds ? tunnel : nil
+    }
     /// Settings > Only share through a VPN is on and no VPN carries the internet, so the server lets
     /// no device through, nor the proxy, see `serverSetup`. Nothing saved changes: they're let through
     /// again as they were once a VPN is on.
@@ -706,10 +724,17 @@ final class HotspotSession {
     func checkVPN() {
         vpnRead = true
         let reading = internetVPN()
-        let vpn = reading.vpn
+        let vpn = reading.vpn ?? heldBlockingTunnel(reading.blocksOther)
         if vpn != vpnInterface {
-            log(vpn.map { "the internet goes out through a VPN (\($0))" } ?? "the internet goes out without a VPN")
+            let blocks = reading.vpn == nil && vpn != nil ? ", which blocks the other family" : ""
+            log(vpn.map { "the internet goes out through a VPN (\($0))\(blocks)" } ?? "the internet goes out without a VPN")
             vpnInterface = vpn
+        }
+        // Fork only: why, once each time a route changes, so a "without a VPN" can be told apart
+        // from a probe that failed (a tunnel that blocks IPv6, say).
+        if !reading.probes.isEmpty, reading.probes != vpnProbesSaid {
+            log("VPN check: \(reading.probes)")
+            vpnProbesSaid = reading.probes
         }
         if reading.onlyFamily != vpnOnlyFamily {
             if let family = reading.onlyFamily { log("a VPN carries only \(family.rawValue), so it isn't one here") }

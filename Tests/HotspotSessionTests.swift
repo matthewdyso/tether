@@ -25,6 +25,8 @@ final class HotspotSessionTests: XCTestCase {
     private var dns = DNSChoice.Upstream.servers(["1.1.1.1", "1.0.0.1"])
     private var blockLocal = true
     private var vpn: String?
+    /// A tunnel that blocks the other family, see `Interfaces.Reading.blocksOther`. Fork only.
+    private var blocksOther: String?
     private var onlyFamily: Interfaces.Family?
     private var onlyThroughVPN = false
     /// mDNS for the iPhone's name, nil for none, see `HostName`.
@@ -68,7 +70,7 @@ final class HotspotSessionTests: XCTestCase {
                                  battery: { [unowned self] monitor in batteryMonitor.append(monitor); return monitor ? battery : .unknown },
                                  dns: { [unowned self] in dns }, blockLocal: { [unowned self] in blockLocal }, usageDefaults: usageDefaults,
                                  noteDefaults: noteDefaults, now: { [unowned self] in now }, hostName: names, pickedHostName: { [unowned self] in pickedName }, cellular: cellular, knocker: knocker,
-                                 internetVPN: { [unowned self] in Interfaces.Reading(vpn: vpn, onlyFamily: onlyFamily) }, onlyThroughVPN: { [unowned self] in onlyThroughVPN }, log: log)
+                                 internetVPN: { [unowned self] in Interfaces.Reading(vpn: vpn, onlyFamily: onlyFamily, blocksOther: blocksOther) }, onlyThroughVPN: { [unowned self] in onlyThroughVPN }, log: log)
         session.localNetworkIntroduced = { [unowned self] in introduced }
     }
 
@@ -2344,6 +2346,43 @@ final class HotspotSessionTests: XCTestCase {
         XCTAssertNil(server.lastSetup?.serverPeers.first { $0.id == ipad.id }?.paused, "a VPN: let through again")
         session.sampleTraffic()
         XCTAssertEqual(session.connectedNow, [ipad.address])
+    }
+
+    /// Fork only: a tunnel that carries IPv4 and blocks IPv6, like Proton VPN on iOS, counts as a VPN
+    /// once every reading has said so for 20 seconds; before, and as soon as a probe leaves around
+    /// it, it doesn't, so a route that fails for a moment (#330) never lets the devices through.
+    func testATunnelThatBlocksTheOtherFamilyCountsOnceItHolds() throws {
+        var saved = WireGuardSetup.new()
+        let ipad = try XCTUnwrap(saved.addPeer(name: "iPad"))
+        onlyThroughVPN = true
+        makeSession(saved: saved)
+        address = hotspot
+        session.syncWithHotspot()
+        blocksOther = "utun9"
+        session.checkVPN()
+        XCTAssertNil(session.vpnInterface, "not yet")
+        XCTAssertTrue(session.blockedWithoutVPN)
+        now += 19
+        session.checkVPN()
+        XCTAssertNil(session.vpnInterface)
+        now += 1
+        session.checkVPN()
+        XCTAssertEqual(session.vpnInterface, "utun9", "held for 20 seconds")
+        XCTAssertFalse(session.blockedWithoutVPN)
+        XCTAssertNil(server.lastSetup?.serverPeers.first { $0.id == ipad.id }?.paused, "let through")
+
+        blocksOther = nil // a probe went around it
+        session.checkVPN()
+        XCTAssertNil(session.vpnInterface, "at once")
+        XCTAssertTrue(session.blockedWithoutVPN)
+        blocksOther = "utun9"
+        now += 10
+        session.checkVPN()
+        XCTAssertNil(session.vpnInterface, "the 20 seconds start again")
+        blocksOther = "utun10" // another tunnel
+        now += 15
+        session.checkVPN()
+        XCTAssertNil(session.vpnInterface, "and again for another tunnel")
     }
 
     /// Turning the switch on while a VPN is already on ends what the devices and the proxy have open:
