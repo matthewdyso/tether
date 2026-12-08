@@ -689,11 +689,10 @@ final class HotspotSessionTests: XCTestCase {
     private func name() -> String { HostName.name(for: devices.setup.serverPublicKey) }
     private func offersMac(_ response: ConfigPage.Response) -> Bool { body(response).contains(ConfigPage.macDownloadPath) }
 
-    /// Over IPv6 the page's usual download keeps the address: an iPad's Safari says it's a Mac, and
-    /// whether WireGuard on an iPhone or iPad finds a .local name is still to be tried. A second link,
-    /// for a Mac, gives a config for the iPhone's name, which mDNS keeps pointing at the IPv6 address
-    /// through a new cellular session. The QR code keeps the address too.
-    func testOnAnIPv6HotspotTheMacLinkGivesTheNameThatFollowsTheAddress() throws {
+    /// Fork only, as before 1.13: on an IPv6 hotspot every config names the iPhone, the QR code and
+    /// the page's download alike, and mDNS keeps the name pointing at the IPv6 address through a new
+    /// cellular session, so no device needs a new config. There's no separate link for a Mac.
+    func testOnAnIPv6HotspotEveryConfigGivesTheNameThatFollowsTheAddress() throws {
         names = FakeHostName()
         makeSession()
         let a = "2607:fb91:88a2:e822::a", b = "2607:fb91:88a3:1234::b"
@@ -703,24 +702,42 @@ final class HotspotSessionTests: XCTestCase {
         XCTAssertEqual(names?.changes, ["\(name) \(a)"], "the name answers with the address Tether listens on")
         session.openAddWindow()
         let ready = try XCTUnwrap(session.wireGuardReady)
-        XCTAssertTrue(try XCTUnwrap(session.wireGuardConfig(for: ready)).contains("Endpoint = \(name):51820\n"), "the QR code, in the fork")
+        XCTAssertTrue(try XCTUnwrap(session.wireGuardConfig(for: ready)).contains("Endpoint = \(name):51820\n"), "the QR code and the file")
         let v6Client = "2607:fb91:88a2:e822::99"
-        let page6 = page.ask(.page, from: v6Client)
-        XCTAssertTrue(offersMac(page6))
-        XCTAssertTrue(body(page6).contains("For a Mac: a config that follows the iPhone when its address changes"))
-        XCTAssertTrue(body(page6).contains(name))
-        XCTAssertTrue(body(page.ask(.config, from: v6Client)).contains("Endpoint = [\(a)]:51820\n"), "an iPad in Safari")
-        XCTAssertTrue(body(page.ask(.macConfig, from: "2607:fb91:88a2:e822::98")).contains("Endpoint = \(name):51820\n"))
-        XCTAssertEqual(session.wireGuardPeers.map(\.host), [a, name])
-        XCTAssertEqual(WireGuardDevices(secrets: secrets).setup.peers.map(\.host), [a, name], "saved")
+        XCTAssertFalse(offersMac(page.ask(.page, from: v6Client)))
+        XCTAssertTrue(body(page.ask(.config, from: v6Client)).contains("Endpoint = \(name):51820\n"), "an iPad in Safari, or a Mac")
+        XCTAssertEqual(session.wireGuardPeers.map(\.host), [name])
+        XCTAssertEqual(WireGuardDevices(secrets: secrets).setup.peers.map(\.host), [name], "saved")
 
         address = b // a new cellular session
         session.syncWithHotspot()
         XCTAssertEqual(names?.changes.last, "\(name) \(b)")
-        XCTAssertEqual(session.wireGuardPeers.map { session.needsNewConfig($0) }, [true, false])
+        XCTAssertEqual(session.wireGuardPeers.map { session.needsNewConfig($0) }, [false])
         address = nil
         session.syncWithHotspot()
         XCTAssertEqual(names?.changes.last, "\(name) -", "taken down with the hotspot")
+    }
+
+    /// Fork only, as before 1.13: on an IPv6-only carrier the config names the iPhone before the
+    /// hotspot has its IPv6 address, and before the hotspot is on, so a Mac given the file for a
+    /// computer then doesn't get 172.20.10.1, which it can't reach there. Without mDNS there's no name.
+    func testOnAnIPv6OnlyCarrierTheConfigNamesTheIPhoneBeforeItsIPv6Address() throws {
+        names = FakeHostName()
+        ipv6Only = true
+        makeSession()
+        session.openAddWindow()
+        let ready = try XCTUnwrap(session.wireGuardReady)
+        XCTAssertTrue(try XCTUnwrap(session.wireGuardConfig(for: ready)).contains("Endpoint = \(name()):51820\n"), "hotspot off")
+        address = hotspot // the bridge before the first device brings the IPv6 address
+        session.syncWithHotspot()
+        let config = try XCTUnwrap(session.wireGuardConfig(for: ready))
+        XCTAssertTrue(config.contains("Endpoint = \(name()):51820\n"), config)
+        XCTAssertFalse(config.contains("# Where .local"), "no IPv6 address to give yet")
+
+        names = nil
+        makeSession()
+        session.openAddWindow()
+        XCTAssertNil(session.wireGuardConfig(for: try XCTUnwrap(session.wireGuardReady)), "no name and no reachable address")
     }
 
     /// Answering the name with mDNS can make iOS ask for Local Network access, so it waits for
@@ -799,8 +816,7 @@ final class HotspotSessionTests: XCTestCase {
         pickedName = "travel-phone.local"
         session.hostNameChanged()
         XCTAssertFalse(session.needsNewConfig(peer), "picked back, it connects again")
-        XCTAssertTrue(body(page.ask(.page, from: "2607:fb91:88a2:e822::98")).contains("travel-phone.local"), "the Mac link")
-        XCTAssertTrue(body(page.ask(.macConfig, from: "2607:fb91:88a2:e822::98")).contains("Endpoint = travel-phone.local:51820\n"))
+        XCTAssertTrue(body(page.ask(.config, from: "2607:fb91:88a2:e822::98")).contains("Endpoint = travel-phone.local:51820\n"), "the page's download")
     }
 
     /// The name comes from the server's key, which is in the Keychain, so a relaunch, or a reinstall
@@ -845,16 +861,18 @@ final class HotspotSessionTests: XCTestCase {
     func testADeviceOnTheAddressIsToldToAddItAgainAndOneOnTheNameOnlyOffIPv6() throws {
         names = FakeHostName()
         ipv6Only = true
-        makeSession()
         let a = "2607:fb91:88a2:e822::a", b = "2607:fb91:88a3:1234::b"
+        var saved = WireGuardSetup.new()
+        _ = saved.addPeer(name: "Old iPad", host: a) // set up before the fork named every config
+        makeSession(saved: saved)
         address = a
         session.syncWithHotspot()
         session.openAddWindow()
         let scanned = try XCTUnwrap(session.wireGuardReady)
+        XCTAssertNotNil(session.wireGuardConfig(for: scanned))
         server.connected = [scanned.address]
         server.endpoints = [scanned.address: "[2607:fb91:88a2:e822::98]:51820"]
         session.sampleTraffic()
-        _ = page.ask(.macConfig, from: "2607:fb91:88a2:e822::99")
         server.connected = []
         session.sampleTraffic()
         XCTAssertEqual(session.wireGuardPeers.map(\.host), [a, name()])
@@ -884,15 +902,15 @@ final class HotspotSessionTests: XCTestCase {
         address = "2607:fb91:88a2:e822::a"
         session.syncWithHotspot()
         session.openAddWindow()
-        _ = page.ask(.macConfig, from: "2607:fb91:88a2:e822::99")
+        _ = page.ask(.config, from: "2607:fb91:88a2:e822::99")
         let peer = try XCTUnwrap(session.wireGuardPeers.first)
+        XCTAssertEqual(peer.host, name())
         XCTAssertNil(session.newConfig(peer))
         names?.confirms = false
         XCTAssertNil(session.newConfig(peer), "still being checked")
         names?.refuses = "taken by another device on the hotspot"
         XCTAssertEqual(session.newConfig(peer), .nameNotAnswered, "its own words, not an old address")
         XCTAssertTrue(session.needsNewConfig(peer))
-        XCTAssertFalse(offersMac(page.ask(.page, from: "2607:fb91:88a2:e822::99")))
         names?.refuses = nil
         names?.confirms = true
         XCTAssertFalse(session.needsNewConfig(peer), "answered again")
@@ -913,9 +931,10 @@ final class HotspotSessionTests: XCTestCase {
         XCTAssertEqual(changes, 2, "answered again")
     }
 
-    /// The usual download and then the Mac link from one Mac within seconds are two configs, two
-    /// devices: the second isn't a repeat of the first.
-    func testTheMacLinkRightAfterTheUsualDownloadGivesTheName() throws {
+    /// Fork only, as before 1.13: on an IPv6 hotspot the page's usual download names the iPhone, with
+    /// the address as a comment for a device that can't look .local names up, so there's no
+    /// separate link for a Mac. A computer with IPv4 on the hotspot still gets 172.20.10.1.
+    func testTheUsualDownloadGivesTheNameOnAnIPv6Hotspot() throws {
         names = FakeHostName()
         makeSession()
         let a = "2607:fb91:88a2:e822::a"
@@ -923,9 +942,11 @@ final class HotspotSessionTests: XCTestCase {
         session.syncWithHotspot()
         session.openAddWindow()
         let mac = "2607:fb91:88a2:e822::99"
-        XCTAssertTrue(body(page.ask(.config, from: mac)).contains("Endpoint = [\(a)]:51820\n"))
-        XCTAssertTrue(body(page.ask(.macConfig, from: mac)).contains("Endpoint = \(name()):51820\n"))
-        XCTAssertEqual(session.wireGuardPeers.map(\.host), [a, name()])
+        XCTAssertFalse(offersMac(page.ask(.page, from: mac)))
+        let config = body(page.ask(.config, from: mac))
+        XCTAssertTrue(config.contains("# Where .local names don't work: Endpoint = [\(a)]:51820\nEndpoint = \(name()):51820\n"), config)
+        XCTAssertTrue(body(page.ask(.config, from: "172.20.10.2")).contains("Endpoint = 172.20.10.1:51820\n"))
+        XCTAssertEqual(session.wireGuardPeers.map(\.host), [name(), hotspot])
     }
 
     /// A device on the name that connects over IPv6 keeps the name: its config has it, not the address
@@ -966,10 +987,9 @@ final class HotspotSessionTests: XCTestCase {
         XCTAssertEqual(session.wireGuardPeers.map(\.host), [a])
     }
 
-    /// Fork only: the sheet showed the code with the address before mDNS answered, then with the
-    /// name. The device may have scanned either, so it's saved on the address it reached, and its
-    /// row asks for a new config once the address changes, rather than going quiet.
-    func testACodeShownWithTheAddressFirstIsSavedOnTheAddress() throws {
+    /// Fork only, as before 1.13: the code names the iPhone before mDNS has confirmed the name, so
+    /// the sheet never shows one code with the address and then another with the name.
+    func testTheCodeNamesTheIPhoneBeforeTheNameIsConfirmed() throws {
         let host = FakeHostName()
         host.confirms = false
         names = host
@@ -979,18 +999,18 @@ final class HotspotSessionTests: XCTestCase {
         session.syncWithHotspot()
         session.openAddWindow()
         let ready = try XCTUnwrap(session.wireGuardReady)
-        XCTAssertTrue(try XCTUnwrap(session.wireGuardConfig(for: ready)).contains("Endpoint = [\(a)]:51820\n"), "not answered yet")
+        XCTAssertTrue(try XCTUnwrap(session.wireGuardConfig(for: ready)).contains("Endpoint = \(name()):51820\n"), "not answered yet")
         host.confirms = true
         XCTAssertTrue(try XCTUnwrap(session.wireGuardConfig(for: ready)).contains("Endpoint = \(name()):51820\n"), "drawn again")
         server.connected = [ready.address]
         server.endpoints = [ready.address: "[2607:fb91:88a2:e822::99]:51820"]
         session.sampleTraffic()
-        XCTAssertEqual(session.wireGuardPeers.map(\.host), [a])
+        XCTAssertEqual(session.wireGuardPeers.map(\.host), [name()])
         server.connected = []
         address = b
         session.syncWithHotspot()
         session.sampleTraffic()
-        XCTAssertTrue(session.needsNewConfig(try XCTUnwrap(session.wireGuardPeers.first)))
+        XCTAssertFalse(session.needsNewConfig(try XCTUnwrap(session.wireGuardPeers.first)))
     }
 
     /// Fork only: a new config for a device on an old IPv6 address names the iPhone, and the device
@@ -1032,7 +1052,7 @@ final class HotspotSessionTests: XCTestCase {
         address = a
         session.syncWithHotspot()
         session.openAddWindow()
-        _ = page.ask(.macConfig, from: "2607:fb91:88a2:e822::99")
+        _ = page.ask(.config, from: "2607:fb91:88a2:e822::99")
         let peer = try XCTUnwrap(session.wireGuardPeers.first)
         server.connected = [peer.address]
         server.endpoints = [peer.address: "[2607:fb91:88a2:e822::99]:51820"]

@@ -349,8 +349,11 @@ struct WireGuardSetup: Codable, Equatable {
     /// since only its private key is kept. All traffic goes into the tunnel, IPv6 too, so nothing
     /// slips past Tether onto the hotspot directly. Lookups go to Tether, which asks the server picked
     /// in Settings, see `DNSChoice`.
-    func clientConfig(for ready: Ready, host: String = Hotspot.host) -> String {
-        """
+    /// `fallback`, fork only: the IPv6 address a named config also carries as a comment, for a device
+    /// that can't look .local names up (Linux without nss-mdns), as the fork did before 1.13.
+    func clientConfig(for ready: Ready, host: String = Hotspot.host, fallback: String? = nil) -> String {
+        let alternative = fallback.map { "# Where .local names don't work: Endpoint = \(Hotspot.withPort($0, Self.port))\n" } ?? ""
+        return """
         [Interface]
         PrivateKey = \(ready.privateKey.base64EncodedString())
         Address = \(ready.address)/32
@@ -359,7 +362,7 @@ struct WireGuardSetup: Codable, Equatable {
 
         [Peer]
         PublicKey = \(serverPublicKey.base64EncodedString())
-        Endpoint = \(Hotspot.withPort(host, Self.port))
+        \(alternative)Endpoint = \(Hotspot.withPort(host, Self.port))
         AllowedIPs = 0.0.0.0/0, ::/0
         PersistentKeepalive = 25
 

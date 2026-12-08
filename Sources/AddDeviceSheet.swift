@@ -450,12 +450,12 @@ struct AddDeviceSheet: View {
     }
 
     /// The device picks how it gets the config. The browser needs the hotspot, and on a carrier
-    /// with IPv6 only the code does too, see `HotspotSession.deviceHost`.
+    /// with IPv6 only the code names the iPhone and shows before any device joins, see `HotspotSession.deviceHost`.
     @ViewBuilder private func config(_ progress: AddDeviceProgress) -> some View {
         if let device = progress.device {
             note("\(device.name) has it")
-        } else if let ready = model.wireGuardReady, let config = model.wireGuardConfig(for: ready, named: kind == .phone) {
-            // Fork only: a phone's code names the iPhone on an IPv6 hotspot; a router's file keeps the address.
+        } else if let ready = model.wireGuardReady, let config = model.wireGuardConfig(for: ready) {
+            // Fork only: on an IPv6 hotspot every kind's code and file name the iPhone, as before 1.13.
             let code = ReadyCode.for(config)
             VStack(alignment: .leading, spacing: 14) {
                 if dynamicTypeSize.isAccessibilitySize {

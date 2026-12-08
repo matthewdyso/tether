@@ -12,7 +12,7 @@ What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/teth
 
 | Feature | Files | Why it isn't upstream |
 |---|---|---|
-| The QR code names the iPhone (`tether-xxxx.local`) on an IPv6-only hotspot, so a device follows the next IPv6 address (#65) | `HotspotSession.swift` (`wireGuardConfig(for:named:)`, `codeGiven`, `claimReady`), `AddDeviceSheet.swift` | Decided to keep it fork-only, no PR. Upstream gives the name only to a Mac, through the page |
+| On an IPv6-only carrier every config names the iPhone (`tether-xxxx.local`), with the IPv6 address as a comment, as before 1.13 (#65) | `HotspotSession.swift` (`deviceHost`, `address(reachedFrom:)`, `codeGiven`), `WireGuardSetup.clientConfig(fallback:)` | Upstream names it only in a separate Mac link on the page |
 | Settings > Hotspot name: pick the `.local` name in place of `tether-xxxx` | `HostName.swift` (`PickedHostName`), `SettingsView.swift` | Upstream names it from the key only. The fork had it before 1.13 and lost it in that rebase; restored 2026-12-07 with the same Keychain item (`tether.hostname`) |
 | Stop Tether and Get Tether Status Shortcuts actions | `Shortcuts.swift`, `ShortcutReply.swift` | Upstream has Is Tether Sharing?, List, Pause and Resume, not these |
 | Keep running with location, through calls, Siri and alarms | `LocationKeepAlive.swift`, Settings > Keep running | App Store-unfriendly, like the silent sound |
@@ -23,10 +23,7 @@ Each one is marked "Fork only" in its doc comments.
 ## Decisions
 
 - **Upstream's version wins where both exist.** On the 1.15 rebase the fork dropped its own List, Pause and Resume device actions and the Remove dialog fix, since upstream has them.
-- **The QR name stays on the fork (2026-12-03).** No upstream PR.
-  - A phone's QR code gets the name.
-  - The file for a computer or router keeps the address: a travel router can't look up `.local`.
-  - A device is saved on the name only if every code the sheet drew for that key had the name.
+- **Every config names the iPhone, as before 1.13 (2026-12-07).** The Dec 3 version named only a phone's QR code, so a Mac given the Computer file got `172.20.10.1`, which it can't reach on an IPv6-only hotspot. Now the QR code, the Computer or router file and the page's download all have the name, even before the hotspot's IPv6 address comes; a router swaps in the commented address. No separate Mac link. A handshake is saved on the name only if the code that device got had it (`address(reachedFrom:)`), so a device with an old address config is still told to update. No PR.
 - **The Keychain copy of settings stays next to upstream's Backup.** One is automatic, the other a file made by hand.
   - It writes at most once a minute.
   - It doesn't put back the Local Network intro flag, since a reinstall resets that permission.
