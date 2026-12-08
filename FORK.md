@@ -2,12 +2,11 @@
 
 What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/tether), what was decided and tested, and where work left off. Update it at the end of each session.
 
-## Where things stand (2026-12-03)
+## Where things stand (2026-12-07)
 
-- `fork-main` (pushed as `main` on the fork) is upstream's `release-1.15` (`c07c338`) plus the fork's commits. Rebased on 2026-12-03; the old branch is kept locally as `backup/fork-main-pre-rebase-5`.
-- On the iPhone: build 780, from `4f1cdf9`.
-- Claude hooks (CLAUDE.md) are live and were seen firing on a resume.
-- `swift test`: 914 pass. Settings UI tests (Help, Reset day, VPN, Notifications, Region and orientation, Keep running): 28 pass, on the iPhone 18 Pro simulator, iOS 27.2.
+- `fork-main` is upstream's `main` (`56f8abd`, v1.15.1 plus #416–#420) plus the fork's commits. Rebased 2026-12-07; the old branch is `backup/fork-main-pre-rebase-6`.
+- On the iPhone: build 780, from `4f1cdf9` (Dec 3). It lacks Hotspot name and the catch-up.
+- `swift test`: 963 pass. Settings UI tests (Help, Reset day, VPN, Notifications, Region and orientation, Keep running, DNS, Local networks, Backup): 37 pass on the iPhone 18 Pro simulator, iOS 27.2. One hung on "Timed out while synthesizing event" (the simulator, not the app) and passed alone.
 
 ## Fork-only features
 
@@ -31,10 +30,9 @@ Each one is marked "Fork only" in its doc comments.
 - **The Keychain copy of settings stays next to upstream's Backup.** One is automatic, the other a file made by hand.
   - It writes at most once a minute.
   - It doesn't put back the Local Network intro flag, since a reinstall resets that permission.
-- **Signing (researched 2026-12-03).** Stay on free SideStore, or pay $99 for the Apple Developer Program if the 7-day refresh gets old.
-  - Cheap certificate sellers (~$10–15 a year, e.g. RustSign) mostly give wildcard profiles, which can't carry App Groups. The widgets and Live Activity would then say No data.
-  - Sellers' certificates get revoked: there was a wave in August 2025, and KravaSign closed in March 2026. A replacement usually has a new Team ID, which strands Tether's keys in the Keychain.
-- **LiveContainer.** Not a fit for Tether, which needs its extension (widgets, Control Center button, Live Activity), App Intents, background modes and its own Keychain. Install Tether directly through SideStore and keep its app extension.
+- **Signing (2026-12-03).** Stay on free SideStore, or pay $99 for the Apple Developer Program. Cheap certificate sellers give wildcard profiles (no App Groups, so widgets say No data) and get revoked; a new Team ID strands Tether's keys. Details in `0cee79f`'s body.
+- **LiveContainer.** Not a fit: Tether needs its extension, App Intents, background modes and its own Keychain.
+- **Rebase onto `main` (2026-12-07).** `main` was newer than `release-1.15`, so the fork now sits on `main`. Only conflict: `HotspotSession.init` gained upstream's `settingsDefaults:` and the fork's `pickedHostName:`; both kept. Upstream's restore record (#396) and the fork's Keychain copy of settings don't clash: the copy carries the restore's applied note.
 - **Upstream PRs.** #277 (Only share through a VPN) and #278 (widgets) were merged into upstream 1.13. Upstream wants features as PRs into the current `release-x.y` branch. No Claude attribution lines on anything going upstream.
 
 ## Tested on devices
@@ -45,13 +43,9 @@ Each one is marked "Fork only" in its doc comments.
 
 ## Next
 
-1. **Install the Hotspot name build** (not yet on the iPhone): check Settings > Hotspot name shows the name picked before 1.13 (read from `tether.hostname`), and Get Tether Status gives it.
-1. **Android and the QR name.** Research says Android 12+ resolves `.local` over mDNS, and WireGuard for Android resolves the endpoint once, as the tunnel starts. To test:
-   - On a USB-connected Android phone, run `adb shell ping6 -c1 tether-xxxx.local` (empty or 1 from `adb shell device_config get netd_native mdns_resolution` means the lookup is on).
-   - Add the phone with the QR code on the IPv6-only hotspot.
-   - Toggle airplane mode on the iPhone.
-   - On Android, turn the tunnel off, wait 2 minutes, and turn it on again, with no other VPN on.
-2. **Try build 780 in use:**
+1. **Install:** `scripts/send-to-phone.sh`. Check Settings > Hotspot name shows the name picked before 1.13 (from `tether.hostname`), and Get Tether Status gives it.
+1. **Android and the QR name.** Android 12+ should resolve `.local`; WireGuard for Android resolves it once, as the tunnel starts. Check `adb shell ping6 -c1 <name>.local`, add the phone by QR on the IPv6-only hotspot, toggle the iPhone's airplane mode, then turn Android's tunnel off, wait 2 minutes, and on.
+2. **Try the new build in use:**
    - Stop Tether: widgets update, no "iOS closed Tether" notice, refused while locked.
    - Get Tether Status: `.local Name Answered`.
    - Keep running with location: the permission flow (While Using, then Always).
@@ -66,14 +60,12 @@ Each one is marked "Fork only" in its doc comments.
   - The iPhone must be on Wi-Fi with SideStore's LocalDevVPN on.
   - When the iPhone lists as "connected" rather than "available (paired)", pass `DEVICE=<udid>`.
   - `IPA=path` sends a build made before.
-- **Claude hooks** (`.claude/settings.json`, scripts in `scripts/claude/`):
-  - `session-context.sh` runs on start, resume and compaction. It prints this file, the fork commits' subjects since the newest `origin/release-*`, the newest commit's body and the uncommitted files.
-  - `stop-check.sh` runs when Claude stops. If commits are newer than this file's last commit, it asks once to update and commit it. `stop_hook_active` keeps it from looping.
-  - Keep `session-context.sh` output under about 10 KB. Past that, Claude Code saves it to a file and shows only a 2 KB preview. The first version printed every commit body (10.1 KB) and got cut off, so it's now capped at 9 KB. Keep this file short for the same reason.
-  - After editing `.claude/settings.json`, open `/hooks` once or restart (`/exit`, then `claude -c`) so Claude Code reloads it. Test a script by piping JSON into it, e.g. `echo '{"stop_hook_active":false}' | scripts/claude/stop-check.sh`.
-  - `.gitignore`'s `.claude/` line became `.claude/*` with `!.claude/settings.json`, so the settings can be committed. Keep this on a rebase.
-- **Rebase onto a new upstream release:**
-  - Branch from `origin/release-x.y` and cherry-pick the fork commits.
+- **Claude hooks** (`.claude/settings.json`, `scripts/claude/`):
+  - `session-context.sh` (start, resume, compaction) prints this file, the fork's commit subjects since the closer of the newest `origin/release-*` and `origin/main`, the newest commit's body and uncommitted files, capped at 9 KB: past 10 KB Claude Code shows only a 2 KB preview. Keep this file short.
+  - `stop-check.sh` asks once to update this file when commits are newer than it.
+  - After editing `.claude/settings.json`, open `/hooks` or restart. Keep `.gitignore`'s `.claude/*` with `!.claude/settings.json` on a rebase.
+- **Catch up with upstream:**
+  - `git rebase` onto `origin/main` or the newest `origin/release-x.y`, whichever is newer.
   - Drop what upstream now has.
   - Run `swift test`, the Settings UI tests and the deep-review skill.
   - Keep a `backup/` branch, then force-push `fork-main` to `fork main`. Never push to `origin`.
