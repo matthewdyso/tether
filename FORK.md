@@ -5,7 +5,7 @@ What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/teth
 ## Where things stand (2026-12-07)
 
 - `fork-main` is upstream's `main` (`56f8abd`, v1.15.1 plus #416–#420) plus the fork's commits. Rebased 2026-12-07; the old branch is `backup/fork-main-pre-rebase-6`.
-- On the iPhone: build 780, from `4f1cdf9` (Dec 3). It lacks Hotspot name and the catch-up.
+- On the iPhone: build 810, from `c86830e` (2026-12-07), with Hotspot name and the catch-up. Not yet tried in use.
 - `swift test`: 963 pass. Settings UI tests (Help, Reset day, VPN, Notifications, Region and orientation, Keep running, DNS, Local networks, Backup): 37 pass on the iPhone 18 Pro simulator, iOS 27.2. One hung on "Timed out while synthesizing event" (the simulator, not the app) and passed alone.
 
 ## Fork-only features
@@ -43,7 +43,7 @@ Each one is marked "Fork only" in its doc comments.
 
 ## Next
 
-1. **Install:** `scripts/send-to-phone.sh`. Check Settings > Hotspot name shows the name picked before 1.13 (from `tether.hostname`), and Get Tether Status gives it.
+1. **Check build 810:** Settings > Hotspot name shows the name picked before 1.13 (from `tether.hostname`), and Get Tether Status gives it.
 1. **Android and the QR name.** Android 12+ should resolve `.local`; WireGuard for Android resolves it once, as the tunnel starts. Check `adb shell ping6 -c1 <name>.local`, add the phone by QR on the IPv6-only hotspot, toggle the iPhone's airplane mode, then turn Android's tunnel off, wait 2 minutes, and on.
 2. **Try the new build in use:**
    - Stop Tether: widgets update, no "iOS closed Tether" notice, refused while locked.
