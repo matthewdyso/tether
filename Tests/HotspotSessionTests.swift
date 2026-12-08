@@ -734,10 +734,56 @@ final class HotspotSessionTests: XCTestCase {
         XCTAssertTrue(config.contains("Endpoint = \(name()):51820\n"), config)
         XCTAssertFalse(config.contains("# Where .local"), "no IPv6 address to give yet")
 
+        XCTAssertEqual(session.pageHosts, [hotspot], "the page by its address, not the name")
+        address = nil
+        session.syncWithHotspot()
+        XCTAssertEqual(session.pageHosts, [], "off: nothing answers the name yet")
+
         names = nil
         makeSession()
         session.openAddWindow()
         XCTAssertNil(session.wireGuardConfig(for: try XCTUnwrap(session.wireGuardReady)), "no name and no reachable address")
+        names = FakeHostName()
+        introduced = false
+        makeSession()
+        session.openAddWindow()
+        XCTAssertNil(session.wireGuardConfig(for: try XCTUnwrap(session.wireGuardReady)), "before the Local Network screen nothing answers it")
+    }
+
+    /// Fork only: the commented address is the one Tether listens on now, not one from an earlier
+    /// hotspot, which a router that swaps the lines couldn't reach.
+    func testTheCommentedAddressIsOnlyTheCurrentOne() throws {
+        names = FakeHostName()
+        ipv6Only = true
+        makeSession()
+        let a = "2607:fb91:88a2:e822::a"
+        address = a
+        session.syncWithHotspot()
+        session.openAddWindow()
+        let ready = try XCTUnwrap(session.wireGuardReady)
+        XCTAssertTrue(try XCTUnwrap(session.wireGuardConfig(for: ready)).contains("# Where .local names don't work: Endpoint = [\(a)]:51820\n"))
+        address = nil // the hotspot goes; the next cellular session has another address
+        session.syncWithHotspot()
+        let off = try XCTUnwrap(session.wireGuardConfig(for: ready))
+        XCTAssertTrue(off.contains("Endpoint = \(name()):51820\n"))
+        XCTAssertFalse(off.contains("# Where .local"), off)
+    }
+
+    /// Fork only: a device that connects with a named code this launch hasn't drawn (Tether was
+    /// relaunched, or the sheet wasn't open) is saved on the name it was given, not the address, so
+    /// it isn't told to add itself again at the next address.
+    func testADeviceFromACodeNotDrawnThisLaunchIsSavedOnTheName() throws {
+        names = FakeHostName()
+        ipv6Only = true
+        makeSession()
+        address = "2607:fb91:88a2:e822::a"
+        session.syncWithHotspot()
+        session.openAddWindow()
+        let ready = try XCTUnwrap(session.wireGuardReady) // no wireGuardConfig(for:): nothing drawn
+        server.connected = [ready.address]
+        server.endpoints = [ready.address: "[2607:fb91:88a2:e822::99]:51820"]
+        session.sampleTraffic()
+        XCTAssertEqual(session.wireGuardPeers.map(\.host), [name()])
     }
 
     /// Answering the name with mDNS can make iOS ask for Local Network access, so it waits for
@@ -911,6 +957,9 @@ final class HotspotSessionTests: XCTestCase {
         names?.refuses = "taken by another device on the hotspot"
         XCTAssertEqual(session.newConfig(peer), .nameNotAnswered, "its own words, not an old address")
         XCTAssertTrue(session.needsNewConfig(peer))
+        // Give it a new config: the address, not the name that isn't answering.
+        XCTAssertTrue(body(page.ask(.config, from: "2607:fb91:88a2:e822::99")).contains("Endpoint = [2607:fb91:88a2:e822::a]:51820\n"))
+        XCTAssertTrue(try XCTUnwrap(session.wireGuardConfig(for: try XCTUnwrap(session.wireGuardReady))).contains("Endpoint = [2607:fb91:88a2:e822::a]:51820\n"))
         names?.refuses = nil
         names?.confirms = true
         XCTAssertFalse(session.needsNewConfig(peer), "answered again")

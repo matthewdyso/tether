@@ -5,7 +5,7 @@ What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/teth
 ## Where things stand (2026-12-07)
 
 - `fork-main` is upstream's `main` (`56f8abd`, v1.15.1 plus #416–#420) plus the fork's commits. Rebased 2026-12-07; the old branch is `backup/fork-main-pre-rebase-6`.
-- On the iPhone: build 810, from `c86830e` (2026-12-07), with Hotspot name and the catch-up. Not yet tried in use.
+- On the iPhone: build 812 (`560e80e`, every config named); the review fixes after it aren't installed yet. Not yet tried in use.
 - `swift test`: 963 pass. Settings UI tests (Help, Reset day, VPN, Notifications, Region and orientation, Keep running, DNS, Local networks, Backup): 37 pass on the iPhone 18 Pro simulator, iOS 27.2. One hung on "Timed out while synthesizing event" (the simulator, not the app) and passed alone.
 
 ## Fork-only features
@@ -23,7 +23,7 @@ Each one is marked "Fork only" in its doc comments.
 ## Decisions
 
 - **Upstream's version wins where both exist.** On the 1.15 rebase the fork dropped its own List, Pause and Resume device actions and the Remove dialog fix, since upstream has them.
-- **Every config names the iPhone, as before 1.13 (2026-12-07).** The Dec 3 version named only a phone's QR code, so a Mac given the Computer file got `172.20.10.1`, which it can't reach on an IPv6-only hotspot. Now the QR code, the Computer or router file and the page's download all have the name, even before the hotspot's IPv6 address comes; a router swaps in the commented address. No separate Mac link. A handshake is saved on the name only if the code that device got had it (`address(reachedFrom:)`), so a device with an old address config is still told to update. No PR.
+- **Every config names the iPhone, as before 1.13 (2026-12-07).** The Dec 3 version named only a phone's QR code, so a Mac given the Computer file got `172.20.10.1`, which it can't reach on an IPv6-only hotspot. Now the QR code, the Computer or router file and the page's download all have the name, even before the hotspot's IPv6 address comes, while mDNS can answer it (not before the Local Network screen, nor while the name is taken or refused: then the address, so Give it a new config recovers). A router swaps in the commented address, which is only the one Tether listens on now. The page's addresses on the Computer tab stay addresses. No separate Mac link. A handshake is saved on the name only if the code that device got had it (`address(reachedFrom:)`), so a device with an old address config is still told to update. No PR.
 - **The Keychain copy of settings stays next to upstream's Backup.** One is automatic, the other a file made by hand.
   - It writes at most once a minute.
   - It doesn't put back the Local Network intro flag, since a reinstall resets that permission.

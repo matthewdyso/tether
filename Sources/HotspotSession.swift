@@ -1239,7 +1239,7 @@ final class HotspotSession {
     /// leads to whatever IPv6 address the iPhone has, so a config made now keeps working after the
     /// next cellular session, and can be made before any device joins (#65).
     var deviceHost: String? {
-        if ipv6Hotspot, hostName != nil, let name { return name } // without mDNS nothing answers it
+        if namedHost, let name { return name }
         if running { return boundHost ?? Hotspot.host }
         return onIPv6OnlyCarrier ? nil : Hotspot.host
     }
@@ -1247,6 +1247,15 @@ final class HotspotSession {
     /// Devices reach the iPhone over IPv6: the carrier gives it IPv6 only, or Tether listens on its
     /// IPv6 address. Fork only.
     private var ipv6Hotspot: Bool { onIPv6OnlyCarrier || (running && boundHost?.contains(":") == true) }
+
+    /// Configs name the iPhone: on an IPv6 hotspot, while mDNS can answer the name. Not without mDNS,
+    /// before the Local Network screen (nothing is answered yet), or while the name fails (taken by
+    /// another device, or refused): then a device told its name isn't answering gets the address
+    /// from Give it a new config, not the same name again. Fork only.
+    private var namedHost: Bool {
+        guard ipv6Hotspot, let hostName, localNetworkIntroduced() else { return false }
+        return hostName.failure == nil
+    }
 
     /// Where Tether listens while the hotspot is on. On a carrier that gives the iPhone IPv6 only,
     /// its IPv6 address and 172.20.10.1 too: the hotspot gives a Windows PC IPv4 there, and only a
@@ -1260,7 +1269,9 @@ final class HotspotSession {
 
     /// The addresses Add a device > Computer shows for the config page, see `boundHosts`.
     var pageHosts: [String] {
-        running ? boundHosts : deviceHost.map { [$0] } ?? []
+        // Addresses only: nothing answers the name before the hotspot has its IPv6 address, and a
+        // computer with IPv4 there can't look it up.
+        running ? boundHosts : deviceHost.flatMap { HostName.isName($0) ? nil : [$0] } ?? []
     }
 
     /// Where a device reaches Tether, by where its handshake ("ip:port", "[ip]:port") or page
@@ -1378,7 +1389,8 @@ final class HotspotSession {
     /// A config that names the iPhone carries its IPv6 address too, as a comment, for a device that
     /// can't look .local names up (Linux without nss-mdns). Fork only.
     private func wireGuardConfig(for ready: WireGuardSetup.Ready, host: String?) -> String? {
-        let fallback = host.map(HostName.isName) == true ? boundHost.flatMap { $0.contains(":") ? $0 : nil } : nil
+        // Only the address Tether listens on now: one from an earlier session is gone.
+        let fallback = host.map(HostName.isName) == true ? listeningIPv6 : nil
         return host.map { devices.setup.clientConfig(for: ready, host: $0, fallback: fallback) }
     }
 
@@ -1561,7 +1573,10 @@ final class HotspotSession {
               end == nil || reached.lastHandshake.map({ $0 < end!.wholeSecondsDown }) ?? true,
               let reachedAt = address(reachedFrom: reached.endpoint) else { return }
         // A code that named the iPhone is saved on the name: over IPv6 a handshake can't tell them apart.
-        let named = codeGiven.flatMap { $0.key == ready.publicKey && !$0.mixed && HostName.isName($0.host) && reachedAt.contains(":") ? $0.host : nil }
+        // Without a record of the code (Tether relaunched since it was shown), the code it would show
+        // now: named whenever the iPhone is named, see `deviceHost`.
+        let given = codeGiven.flatMap { $0.key == ready.publicKey ? $0 : nil } ?? deviceHost.map { (key: ready.publicKey, host: $0, mixed: false) }
+        let named = given.flatMap { !$0.mixed && HostName.isName($0.host) && reachedAt.contains(":") ? $0.host : nil }
         guard devices.claimReady(address: ready.address, host: named ?? reachedAt, replacing: replacing) else { return }
         log(replacing == nil ? "WireGuard: a new device connected with the QR code" : "WireGuard: a device connected with its new config")
         if let id = replacing { monthlyUsage.newCounters(id) }

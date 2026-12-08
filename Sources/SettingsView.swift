@@ -347,7 +347,7 @@ struct SettingsView: View {
         hotspotNameProblem = result == .picked ? nil : result
     }
 
-    static let hotspotNameHelp = "On a carrier that gives the iPhone IPv6 only, a device added with the QR code finds this iPhone by this name, so it keeps connecting when the address changes. Empty uses the name from Tether's keys. A device set up with another name needs to be added again."
+    static let hotspotNameHelp = "On a carrier that gives the iPhone IPv6 only, every device added with Tether, by QR code, file or the page, finds this iPhone by this name, so it keeps connecting when the address changes. Empty uses the name from Tether's keys. A device set up with another name needs to be added again."
 
     /// What's wrong with what's typed, and what Tether does until it's right. Not behind an (i).
     private func problem(_ text: String) -> some View {
