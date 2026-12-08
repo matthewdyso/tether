@@ -507,7 +507,9 @@ struct AddDeviceSheet: View {
                 .interpolation(.none)
                 .resizable()
                 .scaledToFit()
-                .frame(maxWidth: 200)
+                // Fork only: 280, not 200, so a phone's camera has bigger modules to read (WireGuard
+                // for Android's scanner missed a denser code at 200). Narrower screens shrink it.
+                .frame(maxWidth: 280)
                 // The QR standard's quiet zone, four modules or more, which dark paper doesn't give
                 // (#178). White in dark mode too, with the card's edge there instead of a shadow.
                 .padding(22)
@@ -1115,7 +1117,7 @@ enum ReadyCode {
     /// A file that couldn't be written is tried again on the next redraw.
     static func `for`(_ text: String) -> (qr: UIImage?, file: URL?) {
         if let made, made.text == text, made.file != nil { return (made.qr, made.file) }
-        let code = (text: text, qr: QRCode.image(text), file: ConfigFile.write(text, named: ""))
+        let code = (text: text, qr: QRCode.image(WireGuardSetup.qrText(text)), file: ConfigFile.write(text, named: ""))
         made = code
         return (code.qr, code.file)
     }
