@@ -5,7 +5,7 @@ What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/teth
 ## Where things stand (2026-12-07)
 
 - `fork-main` is upstream's `main` (`56f8abd`, v1.15.1 plus #416–#420) plus the fork's commits. Rebased 2026-12-07; the old branch is `backup/fork-main-pre-rebase-6`.
-- On the iPhone: build 812 (`560e80e`, every config named); the review fixes after it aren't installed yet. Not yet tried in use.
+- On the iPhone: build 813, from the review fixes after `560e80e` (every config named). Not yet tried in use.
 - `swift test`: 963 pass. Settings UI tests (Help, Reset day, VPN, Notifications, Region and orientation, Keep running, DNS, Local networks, Backup): 37 pass on the iPhone 18 Pro simulator, iOS 27.2. One hung on "Timed out while synthesizing event" (the simulator, not the app) and passed alone.
 
 ## Fork-only features
