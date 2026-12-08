@@ -221,7 +221,7 @@ enum Interfaces {
 
     /// The local address a UDP socket connected toward `host` gets, port 53. Connecting a UDP socket
     /// only picks the route.
-    private static func route(toward host: String) -> Route {
+    static func route(toward host: String) -> Route {
         var hints = addrinfo(ai_flags: AI_NUMERICHOST, ai_family: AF_UNSPEC, ai_socktype: SOCK_DGRAM, ai_protocol: 0,
                              ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
         var info: UnsafeMutablePointer<addrinfo>?
