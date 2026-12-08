@@ -5,7 +5,7 @@ What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/teth
 ## Where things stand (2026-12-07)
 
 - `fork-main` is upstream's `main` (`56f8abd`, v1.15.1 plus #416–#420) plus the fork's commits. Rebased 2026-12-07; the old branch is `backup/fork-main-pre-rebase-6`.
-- On the iPhone: build 813 (every config named, with review fixes). The user is trying it; **don't install on the phone** (they use it, and LocalDevVPN replaces their VPN). Test on the simulator.
+- On the iPhone: build 816 (same app as 813: every config named, with review fixes), installed 2026-12-08 at the user's request; **don't install on the phone** (they use it, and LocalDevVPN replaces their VPN). Test on the simulator.
 - `swift test`: 968 pass (the live VPN check skips without `TETHER_LIVE_VPN`). Settings UI tests (Help, Reset day, VPN, Notifications, Region and orientation, Keep running, DNS, Local networks, Backup): 37 pass on the iPhone 18 Pro simulator, iOS 27.2. One hung on "Timed out while synthesizing event" (the simulator, not the app) and passed alone.
 
 ## Fork-only features
