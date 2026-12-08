@@ -6,7 +6,7 @@ What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/teth
 
 - `fork-main` is upstream's `main` (`56f8abd`, v1.15.1 plus #416–#420) plus the fork's commits. Rebased 2026-12-07; the old branch is `backup/fork-main-pre-rebase-6`.
 - On the iPhone: build 816 (same app as 813: every config named, with review fixes), installed 2026-12-08 at the user's request; **don't install on the phone** (they use it, and LocalDevVPN replaces their VPN). Test on the simulator.
-- `swift test`: 974 pass (the live VPN check skips without `TETHER_LIVE_VPN`). Settings UI tests (Help, Reset day, VPN, Notifications, Region and orientation, Keep running, DNS, Local networks, Backup): 37 pass on the iPhone 18 Pro simulator, iOS 27.2. One hung on "Timed out while synthesizing event" (the simulator, not the app) and passed alone.
+- `swift test`: 975 pass (the live VPN check skips without `TETHER_LIVE_VPN`). Settings UI tests: 37 pass on the iPhone 18 Pro simulator (2026-12-07).
 
 ## Fork-only features
 
@@ -22,7 +22,7 @@ Each one is marked "Fork only" in its doc comments.
 
 ## Decisions
 
-- **Upstream's version wins where both exist.** On the 1.15 rebase the fork dropped its own List, Pause and Resume device actions and the Remove dialog fix, since upstream has them.
+- **Upstream's version wins where both exist.**
 - **Every config names the iPhone, as before 1.13 (2026-12-07).** QR code, Computer or router file and page download, also before the IPv6 address comes, while mDNS can answer the name; otherwise the address. The current IPv6 address goes in a comment for routers. No Mac link. Details in `560e80e` and `691afbe`. No PR.
 - **The Keychain copy of settings stays next to upstream's Backup** (automatic vs a file by hand). It writes at most once a minute and skips the Local Network intro flag.
 - **Signing (2026-12-03).** Stay on free SideStore, or pay $99 for the Apple Developer Program. Cheap certificate sellers give wildcard profiles (no App Groups, so widgets say No data) and get revoked; a new Team ID strands Tether's keys. Details in `0cee79f`'s body.
@@ -34,16 +34,17 @@ Each one is marked "Fork only" in its doc comments.
 
 - iPhone 18 Pro Max, iOS 27.2.1, T-Mobile (US Mobile), IPv6-only.
 - **QR code with the `.local` name:** an iPhone or iPad scans it and keeps connecting after the iPhone's IPv6 address changes. Worked, before the rebase.
-- **Proton VPN read "No VPN" on 813/816** (log pulled with `devicectl device copy from`, which works while the iPhone is reachable): Proton blocks IPv6, so IPv6 probes find no route. Fixed after 816: a tunnel that blocks the other family counts after 20 s. Checked in the simulator on the Mac's WireGuard-to-Tether tunnel, which reads the same; not yet on the iPhone.
+- **Proton VPN reads "No VPN" on 813/816**, Tailscale's exit node reads as a VPN (log pulled with `devicectl device copy from`). Proton's own code (`ProTUNExtension/Settings.swift`) routes IPv4 `0/0` and IPv6 `::/0` into its tunnel (dummy `fd00:7076:706e::2`), so IPv6 neither bypasses nor lacks a route: cause still unknown. `7ac06d6` (count a tunnel that blocks the other family after 20 s) was a guess; drop its rule unless Proton's real probes need it, keep its `VPN check:` log line. Proton is installed on the Mac (shares that settings file) for a live check.
+- **Android QR:** didn't scan (version 15 code at 200 pt, from the fallback comment). Fixed in `3022239`: no comment in the QR, drawn up to 280 pt. Decodes in the simulator; not scanned on Android yet.
 - **The Computer file on build 810** had `Endpoint = 172.20.10.1`, which a Mac can't reach there. Fixed in 813, not yet retried.
 
 ## Next
 
-1. **Proton on the iPhone:** with the fix installed (only when the user asks), Settings > VPN > Now should say Through a VPN about 20 s after Proton connects; the log has a `VPN check:` line.
+1. **Proton:** connect it on the Mac, run `TETHER_LIVE_VPN=utun swift test --filter InterfacesLiveTests`, read the probes; then keep or drop `7ac06d6`'s rule.
+1. **Android:** scan the new code (needs an install the user asks for).
 1. **Build 813 on the Mac:** the Computer or router file should have the `.local` name; Settings > Hotspot name should show the name picked before 1.13.
 1. **Android and the name:** untested; see `1496c3c`'s body for the steps.
 2. **Try in use:** Stop Tether, Get Tether Status, Keep running with location, settings after a reinstall.
-3. **Maybe:** run the full UI test suite (about 150 minutes).
 4. **Maybe:** tidy up old local branches: `fork-main-new`, `backup/fork-main-pre-rebase*`, `65-mdns-spike`, `port-in-use`.
 
 ## How to
