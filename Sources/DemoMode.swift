@@ -310,7 +310,8 @@ struct DemoState {
     /// The real session, run the way the app would have by the time the screen shows: the hotspot comes
     /// up or doesn't, the iPad's tunnel is up or not, and two samples a second apart give the speed.
     @MainActor
-    func makeSession(log: @escaping @MainActor (String) -> Void = { _ in }) -> HotspotSession {
+    func makeSession(pickedHostName: @escaping @MainActor () -> String? = { nil },
+                     log: @escaping @MainActor (String) -> Void = { _ in }) -> HotspotSession {
         let server = FakeServer()
         let clock = DemoClock()
         // As long as a carrier's address gets, in the documentation range, so the screen is tried at full length.
@@ -327,6 +328,7 @@ struct DemoState {
                                      dns: { DNSChoice.upstream(in: UserDefaults(suiteName: Self.settingsSuite)!) },
                                      blockLocal: { !LocalNetworks.allowed(in: UserDefaults(suiteName: Self.settingsSuite)!) },
                                      noteDefaults: settings, settingsDefaults: settings, now: { clock.now }, resetDay: { ResetDay.saved(in: UserDefaults(suiteName: Self.settingsSuite)!) },
+                                     pickedHostName: pickedHostName,
                                      // A demo never has a VPN, so the switch in Settings keeps its devices out.
                                      internetVPN: { [scenario] in Interfaces.Reading(onlyFamily: scenario == .vpnIPv4Only ? .ipv4 : nil) },
                                      onlyThroughVPN: { UserDefaults(suiteName: Self.settingsSuite)!.bool(forKey: HotspotSession.onlyThroughVPNKey) },

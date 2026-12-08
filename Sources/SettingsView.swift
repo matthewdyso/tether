@@ -45,6 +45,11 @@ struct SettingsView: View {
     @State private var noticeSummary: String
     /// Read by `KeepAliveWithLocation` each watcher round.
     @AppStorage private var keepRunningWithLocation: Bool
+    /// Settings > Hotspot name as typed, empty for the one from the key. Saved on Return, see
+    /// `Model.pickHotspotName`, on Return only: the List's rows come and go as it scrolls. Fork only.
+    @State private var typedHotspotName: String
+    /// Why the last Return didn't pick it, nil once it did or the text changes.
+    @State private var hotspotNameProblem: PickedHostName.Pick?
 
     init(model: Model) {
         self.model = model
@@ -58,6 +63,7 @@ struct SettingsView: View {
         _onlyThroughVPN = AppStorage(wrappedValue: false, HotspotSession.onlyThroughVPNKey, store: model.settingsDefaults)
         _noticeSummary = State(initialValue: NoticeKind.summary(model.noticePermission, defaults: model.settingsDefaults))
         _keepRunningWithLocation = AppStorage(wrappedValue: false, KeepAliveWithLocation.key, store: model.settingsDefaults)
+        _typedHotspotName = State(initialValue: model.pickedHotspotName ?? "")
     }
 
     var body: some View {
@@ -69,6 +75,7 @@ struct SettingsView: View {
                 data
                 vpn
                 yourDevices
+                hotspotName
                 notifications
                 backup
                 help
@@ -304,6 +311,43 @@ struct SettingsView: View {
         .onChange(of: dns) { model.dnsChanged() }
         .onDisappear { model.dnsChanged() }
     }
+
+    /// The iPhone's name on an IPv6-only hotspot, picked or from the key, see `PickedHostName`. Fork only.
+    private var hotspotName: some View {
+        Section {
+            helpText(Self.hotspotNameHelp, id: "hotspotName.footer")
+            TextField("Hotspot name", text: $typedHotspotName,
+                      prompt: Text(model.keyHotspotName.map { String($0.dropLast(".local".count)) } ?? "tether-xxxx")
+                        .foregroundStyle(Theme.secondary))
+                .foregroundStyle(Theme.ink)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .onSubmit(saveHotspotName)
+                .onChange(of: typedHotspotName) { hotspotNameProblem = nil }
+                .accessibilityIdentifier("hotspotName.field")
+            if let hotspotNameProblem {
+                problem(hotspotNameProblem == .notAName
+                        ? "Letters, digits and hyphens, up to 63, not starting or ending with a hyphen."
+                        : "The name couldn't be saved. Try again once the iPhone is unlocked.")
+                    .accessibilityIdentifier("hotspotName.problem")
+            }
+            note("Devices find this iPhone as \(model.hotspotName ?? "tether-xxxx.local").")
+                .accessibilityIdentifier("hotspotName.now")
+        } header: {
+            header("Hotspot name", help: "hotspotName.footer", info: "hotspotName")
+        }
+        .paperRow()
+    }
+
+    private func saveHotspotName() {
+        let result = model.pickHotspotName(typedHotspotName)
+        if result == .picked { typedHotspotName = model.pickedHotspotName ?? "" }
+        // After the text is tidied, whose change clears it.
+        hotspotNameProblem = result == .picked ? nil : result
+    }
+
+    static let hotspotNameHelp = "On a carrier that gives the iPhone IPv6 only, a device added with the QR code finds this iPhone by this name, so it keeps connecting when the address changes. Empty uses the name from Tether's keys. A device set up with another name needs to be added again."
 
     /// What's wrong with what's typed, and what Tether does until it's right. Not behind an (i).
     private func problem(_ text: String) -> some View {

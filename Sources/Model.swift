@@ -175,6 +175,8 @@ final class Model: ObservableObject {
     private let poster: NoticePoster
 
     private let session: HotspotSession
+    /// Settings > Hotspot name, see `PickedHostName`. In memory in a demo. Fork only.
+    private let pickedHostName: PickedHostName
     /// The settings' copy in the Keychain, nil in a demo, see `SettingsBackup`.
     private let settingsBackup: SettingsBackup?
     private static let logger = Logger(subsystem: "com.vsvirskyi.phoneshare", category: "tether")
@@ -261,19 +263,21 @@ final class Model: ObservableObject {
         settingsDefaults = demo?.settingsDefaults() ?? .standard
         noticeCenter = demo?.noticeCenter() ?? SystemNoticeCenter(log: Self.append)
         settingsBackup = demo != nil ? nil : Self.settingsBackup(settingsDefaults)
+        pickedHostName = PickedHostName(store: demo != nil ? InMemorySecrets() : KeychainSecrets(service: PickedHostName.service), log: Self.append)
         #else
         let secrets: SecretStore = KeychainSecrets()
         settingsDefaults = .standard
         noticeCenter = SystemNoticeCenter(log: Self.append)
         settingsBackup = Self.settingsBackup(settingsDefaults)
+        pickedHostName = PickedHostName(store: KeychainSecrets(service: PickedHostName.service), log: Self.append)
         #endif
         notifier = Notifier(defaults: settingsDefaults)
         Self.settleLocalNetworks(settingsDefaults, secrets: secrets) // before the session reads it (#230)
         poster = NoticePoster(center: noticeCenter)
         #if DEBUG
-        session = demo?.makeSession(log: Self.append) ?? Self.session(secrets: secrets, settings: settingsDefaults)
+        session = demo?.makeSession(pickedHostName: { [pickedHostName] in pickedHostName.name }, log: Self.append) ?? Self.session(secrets: secrets, settings: settingsDefaults, pickedHostName: pickedHostName)
         #else
-        session = Self.session(secrets: secrets, settings: settingsDefaults)
+        session = Self.session(secrets: secrets, settings: settingsDefaults, pickedHostName: pickedHostName)
         #endif
         session.willChange = { [weak self] in self?.objectWillChange.send() }
         #if DEBUG
@@ -360,7 +364,7 @@ final class Model: ObservableObject {
     }
 
     /// The session with the real server, sound, page and hotspot.
-    private static func session(secrets: SecretStore, settings: UserDefaults) -> HotspotSession {
+    private static func session(secrets: SecretStore, settings: UserDefaults, pickedHostName: PickedHostName) -> HotspotSession {
         HotspotSession(devices: WireGuardDevices(secrets: secrets), server: WireGuardServer(log: Self.append),
                        keepAlive: KeepAliveWithLocation(sound: KeepAlive(log: Self.append),
                                                         enabled: { settings.bool(forKey: KeepAliveWithLocation.key) }, log: Self.append),
@@ -377,6 +381,7 @@ final class Model: ObservableObject {
                            return !LocalNetworks.allowed(in: settings)
                        }, usageDefaults: settings, noteDefaults: settings, settingsDefaults: settings,
                        resetDay: { ResetDay.saved(in: settings) }, hostName: MDNSHostName(log: Self.append),
+                       pickedHostName: { pickedHostName.name },
                        cellular: { "\(Interfaces.pdpIp0(in: Interfaces.addresses())), \(cellular.dataLine())" },
                        internetVPN: { Interfaces.reading(nat64: WireGuardServer.nat64Prefix) },
                        onlyThroughVPN: { settings.bool(forKey: HotspotSession.onlyThroughVPNKey) },
@@ -539,6 +544,19 @@ final class Model: ObservableObject {
     /// See `HotspotSession.hotspotName`.
     var hotspotName: String? { session.hotspotName }
     var hotspotNameAnswered: Bool { session.hotspotNameAnswered }
+    /// The name in Settings > Hotspot name, without .local, nil for the one from the key. Fork only.
+    var pickedHotspotName: String? { pickedHostName.label }
+    /// See `HotspotSession.keyHotspotName`.
+    var keyHotspotName: String? { session.keyHotspotName }
+
+    /// Picks the hotspot name, or the one from the key for an empty one, see `PickedHostName.pick`.
+    /// Fork only.
+    func pickHotspotName(_ typed: String) -> PickedHostName.Pick {
+        let before = pickedHostName.label
+        let result = pickedHostName.pick(typed)
+        if result == .picked, pickedHostName.label != before { session.hostNameChanged() }
+        return result
+    }
 
     /// See `HotspotSession.shortcutDevices`.
     func shortcutDevices() -> [ShortcutReply.Device]? {

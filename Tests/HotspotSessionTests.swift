@@ -29,6 +29,8 @@ final class HotspotSessionTests: XCTestCase {
     private var onlyThroughVPN = false
     /// mDNS for the iPhone's name, nil for none, see `HostName`.
     private var names: FakeHostName?
+    /// Settings > Hotspot name, with .local, nil for the one from the key. Fork only.
+    private var pickedName: String?
     /// Continue on the screen before iOS asks for Local Network access, see `LocalNetworkIntro`.
     private var introduced = true
     private let usageDefaults: UserDefaults = {
@@ -65,7 +67,7 @@ final class HotspotSessionTests: XCTestCase {
                                  lowBatteryStop: { [unowned self] in batteryLevel },
                                  battery: { [unowned self] monitor in batteryMonitor.append(monitor); return monitor ? battery : .unknown },
                                  dns: { [unowned self] in dns }, blockLocal: { [unowned self] in blockLocal }, usageDefaults: usageDefaults,
-                                 noteDefaults: noteDefaults, now: { [unowned self] in now }, hostName: names, cellular: cellular, knocker: knocker,
+                                 noteDefaults: noteDefaults, now: { [unowned self] in now }, hostName: names, pickedHostName: { [unowned self] in pickedName }, cellular: cellular, knocker: knocker,
                                  internetVPN: { [unowned self] in Interfaces.Reading(vpn: vpn, onlyFamily: onlyFamily) }, onlyThroughVPN: { [unowned self] in onlyThroughVPN }, log: log)
         session.localNetworkIntroduced = { [unowned self] in introduced }
     }
@@ -757,6 +759,48 @@ final class HotspotSessionTests: XCTestCase {
         session.syncWithHotspot()
         XCTAssertFalse(offersMac(page.ask(.page, from: "172.20.10.3")))
         XCTAssertEqual(page.ask(.macConfig, from: "172.20.10.3").status, .notFound)
+    }
+
+    /// A name picked in Settings takes the place of the one from the key, in mDNS, the QR code and
+    /// Get Tether Status. A new name is answered at once, and a device set up with the old one needs
+    /// a new config, until the name is picked back. Fork only.
+    func testAPickedNameTakesThePlaceOfTheOneFromTheKey() throws {
+        names = FakeHostName()
+        pickedName = "travel-phone.local"
+        makeSession()
+        let a = "2607:fb91:88a2:e822::a"
+        address = a
+        session.syncWithHotspot()
+        XCTAssertEqual(names?.changes, ["travel-phone.local \(a)"])
+        XCTAssertEqual(session.hotspotName, "travel-phone.local")
+        XCTAssertTrue(session.hotspotNameAnswered)
+        XCTAssertEqual(session.keyHotspotName, name(), "for the field's placeholder")
+        session.openAddWindow()
+        let ready = try XCTUnwrap(session.wireGuardReady)
+        XCTAssertTrue(try XCTUnwrap(session.wireGuardConfig(for: ready)).contains("Endpoint = travel-phone.local:51820\n"))
+        server.connected = [ready.address] // the iPad scans it
+        server.endpoints = [ready.address: "[2607:fb91:88a2:e822::99]:51820"]
+        session.sampleTraffic()
+        XCTAssertEqual(session.wireGuardPeers.map(\.host), ["travel-phone.local"])
+        server.connected = []
+        session.sampleTraffic()
+        let peer = try XCTUnwrap(session.wireGuardPeers.first)
+        XCTAssertFalse(session.needsNewConfig(peer))
+
+        pickedName = "other-name.local"
+        session.hostNameChanged()
+        XCTAssertEqual(names?.changes.last, "other-name.local \(a)", "at once, not next round")
+        XCTAssertEqual(session.newConfig(peer), .oldAddress, "its config names travel-phone.local")
+
+        pickedName = nil
+        session.hostNameChanged()
+        XCTAssertEqual(names?.changes.last, "\(name()) \(a)", "empty: the one from the key")
+
+        pickedName = "travel-phone.local"
+        session.hostNameChanged()
+        XCTAssertFalse(session.needsNewConfig(peer), "picked back, it connects again")
+        XCTAssertTrue(body(page.ask(.page, from: "2607:fb91:88a2:e822::98")).contains("travel-phone.local"), "the Mac link")
+        XCTAssertTrue(body(page.ask(.macConfig, from: "2607:fb91:88a2:e822::98")).contains("Endpoint = travel-phone.local:51820\n"))
     }
 
     /// The name comes from the server's key, which is in the Keychain, so a relaunch, or a reinstall

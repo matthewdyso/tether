@@ -7,13 +7,14 @@ What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/teth
 - `fork-main` (pushed as `main` on the fork) is upstream's `release-1.15` (`c07c338`) plus the fork's commits. Rebased on 2026-12-03; the old branch is kept locally as `backup/fork-main-pre-rebase-5`.
 - On the iPhone: build 780, from `4f1cdf9`.
 - Claude hooks (CLAUDE.md) are live and were seen firing on a resume.
-- `swift test`: 909 pass. Settings UI tests (Help, Reset day, VPN, Notifications, Region and orientation, Keep running): 28 pass, on the iPhone 18 Pro simulator, iOS 27.2.
+- `swift test`: 914 pass. Settings UI tests (Help, Reset day, VPN, Notifications, Region and orientation, Keep running): 28 pass, on the iPhone 18 Pro simulator, iOS 27.2.
 
 ## Fork-only features
 
 | Feature | Files | Why it isn't upstream |
 |---|---|---|
 | The QR code names the iPhone (`tether-xxxx.local`) on an IPv6-only hotspot, so a device follows the next IPv6 address (#65) | `HotspotSession.swift` (`wireGuardConfig(for:named:)`, `codeGiven`, `claimReady`), `AddDeviceSheet.swift` | Decided to keep it fork-only, no PR. Upstream gives the name only to a Mac, through the page |
+| Settings > Hotspot name: pick the `.local` name in place of `tether-xxxx` | `HostName.swift` (`PickedHostName`), `SettingsView.swift` | Upstream names it from the key only. The fork had it before 1.13 and lost it in that rebase; restored 2026-12-07 with the same Keychain item (`tether.hostname`) |
 | Stop Tether and Get Tether Status Shortcuts actions | `Shortcuts.swift`, `ShortcutReply.swift` | Upstream has Is Tether Sharing?, List, Pause and Resume, not these |
 | Keep running with location, through calls, Siri and alarms | `LocationKeepAlive.swift`, Settings > Keep running | App Store-unfriendly, like the silent sound |
 | A copy of the settings in the Keychain, put back after an install clears the app's data | `SettingsBackup.swift` | Upstream 1.15 has a manual encrypted Backup file (#372) instead; both are kept |
@@ -44,6 +45,7 @@ Each one is marked "Fork only" in its doc comments.
 
 ## Next
 
+1. **Install the Hotspot name build** (not yet on the iPhone): check Settings > Hotspot name shows the name picked before 1.13 (read from `tether.hostname`), and Get Tether Status gives it.
 1. **Android and the QR name.** Research says Android 12+ resolves `.local` over mDNS, and WireGuard for Android resolves the endpoint once, as the tunnel starts. To test:
    - On a USB-connected Android phone, run `adb shell ping6 -c1 tether-xxxx.local` (empty or 1 from `adb shell device_config get netd_native mdns_resolution` means the lookup is on).
    - Add the phone with the QR code on the IPv6-only hotspot.

@@ -202,6 +202,8 @@ final class HotspotSession {
     private var clockDay: Date? { willSet { willChange() } }
     /// mDNS for the iPhone's name on IPv6, see `HostName`. Nil gives the devices the address itself.
     private let hostName: HostNamePublishing?
+    /// The name picked in Settings, with .local, nil for the one from the key. Fork only.
+    private let pickedHostName: @MainActor () -> String?
     /// The ready code's key and the host of the config Add a device showed for it (the QR code
     /// and the shared file), so a device that connects with it is saved on the name, see `claimReady`.
     /// `mixed` once the sheet showed that code with the address too: the device may have scanned
@@ -280,7 +282,8 @@ final class HotspotSession {
          blockLocal: @escaping () -> Bool = { false },
          usageDefaults: UserDefaults? = nil, noteDefaults: UserDefaults? = nil, settingsDefaults: UserDefaults? = nil,
          calendar: Calendar = .autoupdatingCurrent, now: @escaping () -> Date = Date.init,
-         resetDay: @escaping () -> ResetDay = { .default }, hostName: HostNamePublishing? = nil, cellular: @escaping @MainActor () -> String = { "" },
+         resetDay: @escaping () -> ResetDay = { .default }, hostName: HostNamePublishing? = nil,
+         pickedHostName: @escaping @MainActor () -> String? = { nil }, cellular: @escaping @MainActor () -> String = { "" },
          knocker: HotspotKnocker = NetworkKnocker(),
          internetVPN: @escaping () -> Interfaces.Reading = { Interfaces.Reading() }, onlyThroughVPN: @escaping () -> Bool = { false },
          log: @escaping @MainActor (String) -> Void = { _ in }) {
@@ -309,6 +312,7 @@ final class HotspotSession {
         onIPv6OnlyCarrier = carrierIPv6Only()
         self.now = now
         self.hostName = hostName
+        self.pickedHostName = pickedHostName
         self.cellular = cellular
         self.knocker = knocker
         self.log = log
@@ -1277,11 +1281,24 @@ final class HotspotSession {
     /// The name for Get Tether Status in Shortcuts, with .local, whether or not mDNS answers it now.
     /// Fork only.
     var hotspotName: String? { name }
+    /// The name from the server's key, for Settings > Hotspot name while none is picked. Fork only.
+    var keyHotspotName: String? { devices.loaded ? HostName.name(for: devices.setup.serverPublicKey) : nil }
     /// mDNS answers `hotspotName` with the address Tether listens on: only on an IPv6-only carrier.
     var hotspotNameAnswered: Bool { publishedName != nil }
 
-    /// The iPhone's name, from the server's key. Nil until the keys are read.
-    private var name: String? { devices.loaded ? HostName.name(for: devices.setup.serverPublicKey) : nil }
+    /// The iPhone's name: the one picked in Settings, or the one from the server's key. Nil until the
+    /// keys are read.
+    private var name: String? {
+        guard devices.loaded else { return nil }
+        return pickedHostName() ?? HostName.name(for: devices.setup.serverPublicKey)
+    }
+
+    /// Settings > Hotspot name changed: mDNS answers the new name now, not next round, and a device
+    /// set up with the old one says it needs a new config. Fork only.
+    func hostNameChanged() {
+        followHostName()
+        willChange()
+    }
 
     /// The name, while mDNS answers it with the address Tether listens on now.
     private var publishedName: String? {
