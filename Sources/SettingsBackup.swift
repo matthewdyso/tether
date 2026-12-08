@@ -23,8 +23,9 @@ final class SettingsBackup {
     private let now: () -> Date
     static let saveEvery: TimeInterval = 60
     /// Flags that stand for an iOS permission, which a reinstall resets: put back, Tether would skip
-    /// asking on screen first (the Local Network intro, #92).
-    static let notCopied: Set<String> = [LocalNetworkIntro.key]
+    /// asking on screen first (the Local Network intro, #92). `LocalNetworkIntro.key`, written out:
+    /// that view's key is main-actor isolated. `testTheLocalNetworkIntroIsntPutBack` checks they match.
+    static let notCopied: Set<String> = ["localNetworkIntroduced"]
 
     /// `domain` is the settings' own, the app's bundle identifier for `.standard`.
     init(defaults: UserDefaults, domain: String, store: SecretStore, log: @escaping (String) -> Void = { _ in },
