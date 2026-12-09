@@ -28,6 +28,7 @@ Each one is marked "Fork only" in its doc comments.
 - **Signing (2026-12-03).** Stay on free SideStore, or pay $99 for the Apple Developer Program. Cheap certificate sellers give wildcard profiles (no App Groups, so widgets say No data) and get revoked; a new Team ID strands Tether's keys. Details in `0cee79f`'s body.
 - **The fork sits on upstream `main` (2026-12-07)**, newer than `release-1.15` then. Why and how in FORK.md's git history (2026-12-07).
 - **VPN tests on a real network (2026-12-07).** Unit tests fake the interfaces and UI tests run in demo mode, so neither checks real VPN detection. `InterfacesLiveTests` (`TETHER_LIVE_VPN=none|utun|ipv4only swift test --filter InterfacesLiveTests`) reads the Mac's network, which the simulator shares, and real readings are kept in `InterfacesRecordedTests`.
+- **No Go server job in CI (2026-12-09).** GitHub couldn't give it a macOS runner; the user asked for it gone. Run `go -C WireGuard test ./...` (and `-race`) locally after Go changes. Keep it removed on a rebase.
 - **Upstream PRs.** #277 (Only share through a VPN) and #278 (widgets) were merged into upstream 1.13. Upstream wants features as PRs into the current `release-x.y` branch. No Claude attribution lines on anything going upstream.
 
 ## Tested on devices

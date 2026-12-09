@@ -44,67 +44,14 @@ jobs:
           echo "Push runs that passed on $GITHUB_SHA: $count"
           echo "passed=$([[ $count != 0 ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-  # The Go server's tests and the app's build and tests run as two jobs at once (#146).
-  go:
-    name: Go server
-    needs: passed-before
-    # A branch of this repo already runs on push, so its pull request doesn't run it a second time.
-    # !cancelled(), so a pull request or the weekly run, which skip passed-before, still get here,
-    # while a newer push still cancels it.
-    if: >-
-      !cancelled() && needs.passed-before.outputs.passed != 'true' &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
-    runs-on: macos-26
-    permissions:
-      contents: read
-      id-token: write # Codecov's upload signs in with OIDC on a push, so no token is stored
-    timeout-minutes: 30 # an estimate of about 13 minutes: the race run about 3 since #135, fuzzing 5.5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false # nothing here pushes with git, and the token shouldn't sit in .git/config
-      - uses: ./.github/actions/build-tools
-      # Every test at full size, then the race detector on the ones that fit its speed. The coverage
-      # total goes in the run's summary, so a change that lowers it shows. No threshold.
-      - name: WireGuard server tests
-        run: |
-          go -C WireGuard test -coverprofile="$RUNNER_TEMP/go.cover" ./...
-          echo "Go coverage: $(go -C WireGuard tool cover -func="$RUNNER_TEMP/go.cover" | awk 'END { print $NF }') of statements" | tee -a "$GITHUB_STEP_SUMMARY"
-      # Per pull request: how much of the changed code the tests reach. A fork's pull request gets
-      # no OIDC token, so it uploads without one, which Codecov allows for a public repo. A failed
-      # upload doesn't fail CI.
-      - name: Upload the Go coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          files: ${{ runner.temp }}/go.cover
-          flags: go
-          disable_search: true
-          use_oidc: ${{ github.event_name != 'pull_request' }}
-      - name: WireGuard server tests under the race detector
-        # go test stops a run at 10 minutes by default. This one came close to that before #135.
-        run: go -C WireGuard test -race -timeout 20m ./...
-      # 30 s per target keeps them working. It's a smoke test, not a long fuzz. An input that fails
-      # is written to WireGuard/testdata/fuzz, and the next step keeps it.
-      - name: Fuzz what devices and the internet send
-        id: fuzz
-        run: |
-          for f in FuzzReplyPackets FuzzTunWrite FuzzResolve FuzzServeTCP FuzzQuestions FuzzEchoReply FuzzNAT64 FuzzFitUDP FuzzProxyTarget FuzzSocksRequest FuzzSocksUDPHeader; do
-            go -C WireGuard test -run '^$' -fuzz "^$f\$" -fuzztime 30s . || exit 1
-          done
-      - name: Keep the input the fuzzer failed on
-        if: failure() && steps.fuzz.outcome == 'failure'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: fuzz-input
-          path: WireGuard/testdata/fuzz
-      # Fails only on a known vulnerability that Tether's code can reach. Pinned, like the actions.
-      - name: Known vulnerabilities
-        run: go -C WireGuard run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
-
+  # Fork only: no Go server job. GitHub couldn't give it a macOS runner (three 15-minute waits on
+  # 2026-12-09), so it failed without running; the user asked for it gone. Run its tests locally:
+  # go -C WireGuard test ./... and go -C WireGuard test -race -timeout 20m ./...
   app:
     name: App
     needs: passed-before
-    # The same as the Go job's.
+    # A branch of this repo already runs on push, so its pull request doesn't run it a second time.
+    # !cancelled(), so a pull request or the weekly run, which skip passed-before, still get here.
     if: >-
       !cancelled() && needs.passed-before.outputs.passed != 'true' &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
