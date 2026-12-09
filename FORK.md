@@ -5,7 +5,7 @@ What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/teth
 ## Where things stand (2026-12-07)
 
 - `fork-main` is upstream's `main` (`56f8abd`, v1.15.1 plus #416–#420) plus the fork's commits. Rebased 2026-12-07; the old branch is `backup/fork-main-pre-rebase-6`.
-- On the iPhone: build 816 (same app as 813: every config named, with review fixes), installed 2026-12-08 at the user's request; **don't install on the phone** (they use it, and LocalDevVPN replaces their VPN). Test on the simulator.
+- On the iPhone: build 822 (`8031b79`: VPN blocking rule, Android QR fix), installed 2026-12-09 at the user's request; **don't install on the phone** unless asked. A company VPN on the Mac that routes 192.168.1.0/24 blocks installs: disconnect it first.
 - `swift test`: 977 pass (the live VPN check skips without `TETHER_LIVE_VPN`). Settings UI tests: 37 pass on the iPhone 18 Pro simulator (2026-12-07).
 
 ## Fork-only features
