@@ -109,6 +109,24 @@ final class InterfacesBlockingTests: XCTestCase {
         XCTAssertNil(read.blocksOther)
     }
 
+    /// A company VPN on the Mac, 2026-12-09: IPv4's default route on utun4, and IPv6's defaults only
+    /// interface-scoped, so an unbound socket (as Tether opens) has no IPv6 route at all. Blocking.
+    func testACompanyVPNThatTakesIPv6sRouteIsBlocking() {
+        let read = reading(["1.1.1.1": .local("172.16.35.54"), "151.101.0.1": .local("172.16.35.54"),
+                            "2606:4700:4700::1111": .none, "2a04:4e42::1": .none],
+                           addresses: ["en0: 2600:4041:583c:c400:15bb:b746:b1c4:c82c", "en0: 192.168.1.174",
+                                       "utun4: 172.16.35.54", "ipsec0: 2607:fb91:797c:a1f:1c5b:cf9d:b9e3:6c7a"])
+        XCTAssertEqual(read.blocksOther, "utun4")
+    }
+
+    /// The Mac changing networks, 2026-12-08: for a second every probe had no route, then all left on
+    /// en0. No tunnel carries anything, so it isn't blocking (and the 20 s hold would outlast it).
+    func testEveryProbeWithoutARouteIsntBlocking() {
+        let read = reading(["1.1.1.1": .none, "151.101.0.1": .none, "2606:4700:4700::1111": .none, "2a04:4e42::1": .none])
+        XCTAssertNil(read.vpn)
+        XCTAssertNil(read.blocksOther)
+    }
+
     /// An iPhone with no IPv6 address of its own: no route is the answer, and the tunnel is a VPN at
     /// once, as before.
     func testWithoutIPv6OfItsOwnTheTunnelIsAVPNAtOnce() {

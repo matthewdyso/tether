@@ -6,7 +6,7 @@ What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/teth
 
 - `fork-main` is upstream's `main` (`56f8abd`, v1.15.1 plus #416–#420) plus the fork's commits. Rebased 2026-12-07; the old branch is `backup/fork-main-pre-rebase-6`.
 - On the iPhone: build 816 (same app as 813: every config named, with review fixes), installed 2026-12-08 at the user's request; **don't install on the phone** (they use it, and LocalDevVPN replaces their VPN). Test on the simulator.
-- `swift test`: 975 pass (the live VPN check skips without `TETHER_LIVE_VPN`). Settings UI tests: 37 pass on the iPhone 18 Pro simulator (2026-12-07).
+- `swift test`: 977 pass (the live VPN check skips without `TETHER_LIVE_VPN`). Settings UI tests: 37 pass on the iPhone 18 Pro simulator (2026-12-07).
 
 ## Fork-only features
 
@@ -34,13 +34,13 @@ Each one is marked "Fork only" in its doc comments.
 
 - iPhone 18 Pro Max, iOS 27.2.1, T-Mobile (US Mobile), IPv6-only.
 - **QR code with the `.local` name:** an iPhone or iPad scans it and keeps connecting after the iPhone's IPv6 address changes. Worked, before the rebase.
-- **Proton VPN reads "No VPN" on 813/816**, Tailscale's exit node reads as a VPN (log pulled with `devicectl device copy from`). Proton's own code (`ProTUNExtension/Settings.swift`) routes IPv4 `0/0` and IPv6 `::/0` into its tunnel (dummy `fd00:7076:706e::2`), so IPv6 neither bypasses nor lacks a route: cause still unknown. `7ac06d6` (count a tunnel that blocks the other family after 20 s) was a guess; drop its rule unless Proton's real probes need it, keep its `VPN check:` log line. Proton is installed on the Mac (shares that settings file) for a live check.
+- **Proton VPN reads "No VPN" on 813/816**, Tailscale's exit node reads as a VPN (log pulled with `devicectl device copy from`). Proton's own code (`ProTUNExtension/Settings.swift`) routes IPv4 `0/0` and IPv6 `::/0` into its tunnel (dummy `fd00:7076:706e::2`), so IPv6 neither bypasses nor lacks a route: cause still unknown. `7ac06d6` (count a tunnel that blocks the other family after 20 s) is kept: the user's company VPN on the Mac does exactly that (IPv4 on utun4, IPv6 defaults only interface-scoped, so no route), and the app in the simulator counts it after 22 s. Proton is installed on the Mac (shares that settings file) for a live check.
 - **Android QR:** didn't scan (version 15 code at 200 pt, from the fallback comment). Fixed in `3022239`: no comment in the QR, drawn up to 280 pt. Decodes in the simulator; not scanned on Android yet.
 - **The Computer file on build 810** had `Endpoint = 172.20.10.1`, which a Mac can't reach there. Fixed in 813, not yet retried.
 
 ## Next
 
-1. **Proton:** connect it on the Mac, run `TETHER_LIVE_VPN=utun swift test --filter InterfacesLiveTests`, read the probes; then keep or drop `7ac06d6`'s rule.
+1. **Proton:** connect it on the Mac, run `TETHER_LIVE_VPN=utun swift test --filter InterfacesLiveTests`, read the probes; see whether it's the same pattern.
 1. **Android:** scan the new code (needs an install the user asks for).
 1. **Build 813 on the Mac:** the Computer or router file should have the `.local` name; Settings > Hotspot name should show the name picked before 1.13.
 1. **Android and the name:** untested; see `1496c3c`'s body for the steps.
