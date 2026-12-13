@@ -5,7 +5,7 @@ What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/teth
 ## Where things stand (2026-12-07)
 
 - `fork-main` is upstream's `main` (`56f8abd`, v1.15.1 plus #416–#420) plus the fork's commits. Rebased 2026-12-07; the old branch is `backup/fork-main-pre-rebase-6`.
-- On the iPhone: build 822 (`8031b79`: VPN blocking rule, Android QR fix), installed 2026-12-09 at the user's request; **don't install on the phone** unless asked. A company VPN on the Mac that routes 192.168.1.0/24 blocks installs: disconnect it first.
+- On the iPhone: build 830 (`2784bde`: Android choice, review fixes, Comment Sicko), installed 2026-12-13 at the user's request; **don't install on the phone** unless asked. Disconnect the Mac's company VPN first (it routes 192.168.1.0/24).
 - `swift test`: 982 pass (the live VPN check skips without `TETHER_LIVE_VPN`). Settings UI tests: 37 pass on the iPhone 18 Pro simulator (2026-12-07).
 
 ## Fork-only features
@@ -53,7 +53,7 @@ Fork-only code was marked "Fork only" in comments; Comment Sicko removed most of
 
 - **Build and test:** `scripts/build-wireguard.sh` once, then `swift test`, then `xcodegen generate` for the app.
 - **Install on the iPhone:** `scripts/send-to-phone.sh`. It builds and hands the IPA to SideStore.
-  - The iPhone must be on Wi-Fi with SideStore's LocalDevVPN on.
+  - The iPhone must be on Wi-Fi and unlocked; the script turns LocalDevVPN on and off itself.
   - When the iPhone lists as "connected" rather than "available (paired)", pass `DEVICE=<udid>`.
   - `IPA=path` sends a build made before.
 - **Claude hooks** (`scripts/claude/`): `session-context.sh` prints this file, the fork's commits and the newest body, capped at 9 KB (Claude Code previews only 2 KB past 10 KB), so keep this file under 6 KB. `stop-check.sh` asks to update it. Keep `.gitignore`'s `!.claude/settings.json` on a rebase.
