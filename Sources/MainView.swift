@@ -600,6 +600,8 @@ struct StatusCard: View {
             }
             .padding(.top, hasBody ? 28 : 0)
             .transition(.opacity)
+            VPNStatusRow(model: model)
+                .padding(.top, 20)
         }
         .padding(.top, 36)
         .padding(.bottom, 8)
@@ -628,6 +630,60 @@ struct StatusCard: View {
         }
         .font(.callout)
         .foregroundStyle(Theme.ink)
+    }
+}
+
+/// Whether the internet goes out through a VPN, and a button that checks again now rather than at
+/// the next round. Fork only.
+struct VPNStatusRow: View {
+    @ObservedObject var model: Model
+    @State private var checking = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var text: String {
+        VPNText.home(vpn: model.vpnInterface != nil, confirming: model.vpnConfirming != nil, onlyFamily: model.vpnOnlyFamily)
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Circle()
+                .fill(model.vpnInterface != nil ? Theme.live : Theme.secondary.opacity(0.4))
+                .frame(width: 8, height: 8)
+                .accessibilityHidden(true)
+            Text("VPN")
+                .monoCaps()
+                .foregroundStyle(Theme.secondary)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.callout)
+                .foregroundStyle(Theme.ink)
+                .contentTransition(.opacity)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel("VPN: \(text)")
+                .accessibilityIdentifier("home.vpn")
+            Spacer(minLength: 8)
+            Button {
+                checking = true
+                model.checkVPN()
+                Task {
+                    try? await Task.sleep(for: .milliseconds(600))
+                    checking = false
+                }
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.callout.weight(.medium))
+                    .rotationEffect(.degrees(checking && !reduceMotion ? 360 : 0))
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: checking)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.ink)
+            .disabled(checking)
+            .accessibilityLabel("Check the VPN again")
+            .accessibilityIdentifier("home.vpnRefresh")
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: text)
     }
 }
 

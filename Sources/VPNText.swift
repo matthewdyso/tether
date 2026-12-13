@@ -11,6 +11,13 @@ enum VPNText {
         return onlyThroughVPN ? "\(what), devices kept out" : what
     }
 
+    /// The main screen's VPN line. Fork only.
+    static func home(vpn: Bool, confirming: Bool, onlyFamily: Interfaces.Family?) -> String {
+        if vpn { return "Through a VPN" }
+        if confirming { return "Checking the VPN…" }
+        return onlyFamily.map { "VPN for \($0.rawValue) only" } ?? "No VPN"
+    }
+
     /// The status card's line under "Devices kept out" (H1).
     static func keptOutLine(onlyFamily: Interfaces.Family?) -> String {
         onlyFamily.map { "Your VPN carries only \($0.rawValue)" } ?? "No VPN is on"

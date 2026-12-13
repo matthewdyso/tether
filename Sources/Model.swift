@@ -92,6 +92,7 @@ final class Model: ObservableObject {
     var notUsingTether: [String] { session.notUsingTether }
     var vpnInterface: String? { session.vpnInterface }
     var vpnOnlyFamily: Interfaces.Family? { session.vpnOnlyFamily }
+    var vpnConfirming: String? { session.vpnConfirming }
     var blockedWithoutVPN: Bool { session.blockedWithoutVPN }
     /// At or below the low battery level and not charging, see `HotspotSession.belowBatteryStop`.
     var belowBatteryStop: BelowBatteryStop? { session.belowBatteryStop }

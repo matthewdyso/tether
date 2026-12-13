@@ -116,4 +116,12 @@ final class InterfacesTests: XCTestCase {
         XCTAssertEqual(VPNText.keptOutLine(onlyFamily: .ipv4), "Your VPN carries only IPv4")
         XCTAssertEqual(VPNText.keptOutLine(onlyFamily: .ipv6), "Your VPN carries only IPv6")
     }
+
+    /// Fork only: the main screen's VPN line, with "checking" while a tunnel that blocks IPv6 holds.
+    func testTheMainScreensVPNLine() {
+        XCTAssertEqual(VPNText.home(vpn: true, confirming: false, onlyFamily: nil), "Through a VPN")
+        XCTAssertEqual(VPNText.home(vpn: false, confirming: true, onlyFamily: nil), "Checking the VPN…")
+        XCTAssertEqual(VPNText.home(vpn: false, confirming: false, onlyFamily: .ipv4), "VPN for IPv4 only")
+        XCTAssertEqual(VPNText.home(vpn: false, confirming: false, onlyFamily: nil), "No VPN")
+    }
 }

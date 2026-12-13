@@ -252,6 +252,9 @@ final class HotspotSession {
     /// The interface the iPhone's internet goes out through when it's a VPN's, like utun5, nil when
     /// it isn't, see `Interfaces.internetVPN`. Read each round and when the network changes.
     private(set) var vpnInterface: String? { willSet { willChange() } }
+    /// A tunnel that blocks IPv6, seen but not held long enough yet to count, see
+    /// `heldBlockingTunnel`, so the main screen can say it's checking. Fork only.
+    private(set) var vpnConfirming: String? { willSet { willChange() } }
     private var vpnProbesSaid = ""
     private var blocking: (tunnel: String, since: Date, last: Date, readings: Int)?
     /// How long, and over how many readings, a tunnel that blocks IPv6 must hold before it counts: a
@@ -728,6 +731,8 @@ final class HotspotSession {
         let reading = internetVPN()
         let held = heldBlockingTunnel(reading.vpn == nil ? reading.blocksOther : nil)
         let vpn = reading.vpn ?? held
+        let confirming = reading.vpn == nil && held == nil ? reading.blocksOther : nil
+        if confirming != vpnConfirming { vpnConfirming = confirming }
         if vpn != vpnInterface {
             let blocks = reading.vpn == nil && vpn != nil ? ", which blocks IPv6" : ""
             log(vpn.map { "the internet goes out through a VPN (\($0))\(blocks)" } ?? "the internet goes out without a VPN")

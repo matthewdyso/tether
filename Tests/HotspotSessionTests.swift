@@ -2434,6 +2434,7 @@ final class HotspotSessionTests: XCTestCase {
         blocksOther = "utun9"
         session.checkVPN()
         XCTAssertNil(session.vpnInterface, "not yet")
+        XCTAssertEqual(session.vpnConfirming, "utun9", "the main screen says it's checking")
         XCTAssertTrue(session.blockedWithoutVPN)
         now += 19
         session.checkVPN()
@@ -2441,6 +2442,7 @@ final class HotspotSessionTests: XCTestCase {
         now += 1
         session.checkVPN()
         XCTAssertEqual(session.vpnInterface, "utun9", "held for 20 seconds")
+        XCTAssertNil(session.vpnConfirming)
         XCTAssertFalse(session.blockedWithoutVPN)
         XCTAssertNil(server.lastSetup?.serverPeers.first { $0.id == ipad.id }?.paused, "let through")
 
