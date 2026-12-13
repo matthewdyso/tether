@@ -345,21 +345,11 @@ struct WireGuardSetup: Codable, Equatable {
         peers[i].name = trimmed
     }
 
-    /// What the QR code holds: the config without its comment lines. The fallback address is for a
-    /// Linux laptop or a router, which get the file, never for a phone that scans; and each comment
-    /// line makes the code denser, which WireGuard for Android's scanner already struggles with (the
-    /// fallback comment took it from QR version 12 to 15). Fork only.
-    static func qrText(_ config: String) -> String {
-        config.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.hasPrefix("#") }.joined(separator: "\n")
-    }
-
-    /// What the next device imports as a .conf file, and, without its comment lines (see `qrText`),
-    /// as a QR code. Only the ready device has one, since only its private key is kept. All traffic
-    /// goes into the tunnel, IPv6 too, so nothing slips past Tether onto the hotspot directly.
-    /// Lookups go to Tether, which asks the server picked in Settings, see `DNSChoice`.
-    ///
-    /// `fallback`, fork only: the IPv6 address a named config also carries as a comment, for a device
-    /// that can't look .local names up (Linux without nss-mdns), as the fork did before 1.13.
+    /// What the next device imports, as a QR code or a .conf file. Only the ready device has one,
+    /// since only its private key is kept. All traffic goes into the tunnel, IPv6 too, so nothing
+    /// slips past Tether onto the hotspot directly. Lookups go to Tether, which asks the server picked
+    /// in Settings, see `DNSChoice`. `fallback`: the IPv6 address a config that names the iPhone also
+    /// carries, as a comment, for a device that can't look .local names up (#65).
     func clientConfig(for ready: Ready, host: String = Hotspot.host, fallback: String? = nil) -> String {
         let alternative = fallback.map { "# Where .local names don't work: Endpoint = \(Hotspot.withPort($0, Self.port))\n" } ?? ""
         return """
@@ -376,6 +366,13 @@ struct WireGuardSetup: Codable, Equatable {
         PersistentKeepalive = 25
 
         """
+    }
+
+    /// What the QR code holds: the config without its comment lines. The fallback address is for a
+    /// Linux laptop or a router, which get the file, never for a phone that scans; and each comment
+    /// line makes the code denser, which WireGuard for Android's scanner already struggles with.
+    static func qrText(_ config: String) -> String {
+        config.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.hasPrefix("#") }.joined(separator: "\n")
     }
 
     /// WireGuard names the tunnel after the file, so keep it to letters, digits and dashes, and to 15
