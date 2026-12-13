@@ -19,8 +19,10 @@ echo "=== FORK.md (the fork's notes: keep it current) ==="
 cat FORK.md 2>/dev/null || echo "(no FORK.md)"
 echo
 echo "=== Branch $(git branch --show-current) at $(git rev-parse --short HEAD); upstream base ${release:-origin/main} ($(git rev-parse --short "$base" 2>/dev/null)) ==="
-echo "=== The fork's commits on top of it, newest first (git log for their bodies) ==="
-git log --format='%h %ad %s' --date=short "$base"..HEAD 2>/dev/null
+echo "=== The fork's 15 newest commits on top of it, newest first (git log for bodies and older ones) ==="
+git log -15 --format='%h %ad %s' --date=short "$base"..HEAD 2>/dev/null
+older=$(( $(git rev-list --count "$base"..HEAD 2>/dev/null || echo 15) - 15 ))
+(( older > 0 )) && echo "... and $older older: git log $(git rev-parse --short "$base" 2>/dev/null)..HEAD"
 echo "=== The newest commit's body ==="
 git log -1 --format='%b' HEAD | grep -v '^Co-Authored-By:' | head -20
 echo "=== Uncommitted ==="
