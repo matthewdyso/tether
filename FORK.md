@@ -6,7 +6,7 @@ What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/teth
 
 - `fork-main` is upstream's `main` (`56f8abd`, v1.15.1 plus #416–#420) plus the fork's commits. Rebased 2026-12-07; the old branch is `backup/fork-main-pre-rebase-6`.
 - On the iPhone: build 822 (`8031b79`: VPN blocking rule, Android QR fix), installed 2026-12-09 at the user's request; **don't install on the phone** unless asked. A company VPN on the Mac that routes 192.168.1.0/24 blocks installs: disconnect it first.
-- `swift test`: 978 pass (the live VPN check skips without `TETHER_LIVE_VPN`). Settings UI tests: 37 pass on the iPhone 18 Pro simulator (2026-12-07).
+- `swift test`: 982 pass (the live VPN check skips without `TETHER_LIVE_VPN`). Settings UI tests: 37 pass on the iPhone 18 Pro simulator (2026-12-07).
 
 ## Fork-only features
 
@@ -37,14 +37,14 @@ Each one is marked "Fork only" in its doc comments.
 
 - iPhone 18 Pro Max, iOS 27.2.1, T-Mobile (US Mobile), IPv6-only.
 - **QR code with the `.local` name:** an iPhone or iPad scans it and keeps connecting after the iPhone's IPv6 address changes. Worked, before the rebase.
-- **Proton VPN read "No VPN" on 813/816**, Tailscale's exit node a VPN. Proton's source routes IPv4 and IPv6 (dummy `fd00:7076:706e::2`) into its tunnel: cause unknown. The blocking-tunnel rule (`7ac06d6`) is proven on a company VPN on the Mac instead; Proton on 822 not yet checked.
+- **Proton VPN** reads as a VPN on build 822 (user, 2026-12-12); likely via the blocking rule, which since `1711c84` only accepts IPv4 through the tunnel with IPv6 blocked (the IPv6-only direction could leak IPv4 through NAT64).
 - **Android (LG V60, Android 13):** the QR now scans (`3022239`). The `.local` name never resolves in WireGuard; `172.20.10.1` connects. The Android choice (`46d2bd5`) isn't on the iPhone yet. `adb` is installed (Homebrew) for checks over USB.
 
 ## Next
 
 1. **Proton:** connect it on the Mac, run `TETHER_LIVE_VPN=utun swift test --filter InterfacesLiveTests`, read the probes; see whether it's the same pattern.
 1. **Android:** install the Android choice when the user asks, scan Add a device > Android, check the handshake with `adb logcat | grep WireGuard/`.
-1. **Deep review of `691afbe..HEAD` and Comment Sicko (pstack, installed) on the fork's diff:** running 2026-12-12; act on the findings.
+1. **Comment Sicko (pstack), option 3 chosen by the user:** deleting the fork's own comments in Sources/ (upstream's untouched); check, test, commit separately; then its MUST KILL refactor flags. Review fixes are in `1711c84`.
 2. **Try in use:** Stop Tether, Get Tether Status, Keep running with location, settings after a reinstall.
 4. **Maybe:** tidy up old local branches: `fork-main-new`, `backup/fork-main-pre-rebase*`, `65-mdns-spike`, `port-in-use`.
 
