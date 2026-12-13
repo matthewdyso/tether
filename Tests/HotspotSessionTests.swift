@@ -752,6 +752,37 @@ final class HotspotSessionTests: XCTestCase {
         XCTAssertNil(session.wireGuardConfig(for: try XCTUnwrap(session.wireGuardReady)), "before the Local Network screen nothing answers it")
     }
 
+    /// Fork only: Android's code has 172.20.10.1 on an IPv6-only hotspot, as the user's LG V60 (Android
+    /// 13) needed: its WireGuard couldn't look the name up, but it took IPv4 there (172.20.10.4) and
+    /// connected to 172.20.10.1. Saved there, it never needs a new config when the IPv6 address
+    /// changes. An iPhone's code still names the iPhone.
+    func testAndroidsCodeHas172_20_10_1AndNeverNeedsANewOne() throws {
+        names = FakeHostName()
+        ipv6Only = true
+        makeSession()
+        let a = "2607:fb91:30a5:968c::a", b = "2607:fb91:88a3:1234::b"
+        address = a
+        session.syncWithHotspot()
+        session.openAddWindow()
+        let ready = try XCTUnwrap(session.wireGuardReady)
+        let android = try XCTUnwrap(session.wireGuardConfig(for: ready, android: true))
+        XCTAssertTrue(android.contains("\nEndpoint = 172.20.10.1:51820\n"), android)
+        XCTAssertFalse(android.contains("# Where .local"))
+        server.connected = [ready.address]
+        server.endpoints = [ready.address: "172.20.10.4:41234"] // over IPv4, as the LG did
+        session.sampleTraffic()
+        XCTAssertEqual(session.wireGuardPeers.map(\.host), [hotspot])
+        server.connected = []
+        address = b // a new cellular session
+        session.syncWithHotspot()
+        session.sampleTraffic()
+        XCTAssertFalse(session.needsNewConfig(try XCTUnwrap(session.wireGuardPeers.first)))
+
+        session.openAddWindow()
+        let next = try XCTUnwrap(session.wireGuardReady)
+        XCTAssertTrue(try XCTUnwrap(session.wireGuardConfig(for: next)).contains("Endpoint = \(name()):51820\n"), "an iPhone's still names it")
+    }
+
     /// Fork only: the commented address is the one Tether listens on now, not one from an earlier
     /// hotspot, which a router that swaps the lines couldn't reach.
     func testTheCommentedAddressIsOnlyTheCurrentOne() throws {

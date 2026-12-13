@@ -1400,8 +1400,14 @@ final class HotspotSession {
     /// is made that can't connect. On a carrier that gives the iPhone IPv6 only it names the iPhone,
     /// for a phone, a computer or a router alike, as the fork did before 1.13, so the device keeps
     /// connecting after the next cellular session's new address (#65).
-    func wireGuardConfig(for ready: WireGuardSetup.Ready) -> String? {
-        guard let host = deviceHost else { return nil }
+    ///
+    /// `android`, fork only: Android's code has 172.20.10.1. Its WireGuard can't look the name up (on
+    /// the user's LG V60, Android 13: "DNS host tether-0078.local failed to resolve", since Android
+    /// keeps .local lookups off a VPN and WireGuard looks it up as its VPN starts), but Android takes
+    /// IPv4 on the hotspot even on an IPv6-only carrier (172.20.10.4 there), and 172.20.10.1 never
+    /// changes, so the device never needs a new config.
+    func wireGuardConfig(for ready: WireGuardSetup.Ready, android: Bool = false) -> String? {
+        guard let host = android ? Hotspot.host : deviceHost else { return nil }
         // By the key, not the address: a new code can take the same address.
         if let given = codeGiven, given.key == ready.publicKey {
             codeGiven = (ready.publicKey, host, given.mixed || given.host != host)

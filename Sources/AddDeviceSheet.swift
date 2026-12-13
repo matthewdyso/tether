@@ -41,7 +41,9 @@ struct AddDeviceSheet: View {
     /// The Copied capsule at the bottom, after a copy button's tap (L4).
     @State private var copied: Date?
 
-    enum Kind: Hashable { case phone, computer }
+    /// Fork only: Android apart from an iPhone or iPad, since its code points somewhere else, see
+    /// `HotspotSession.wireGuardConfig(for:android:)`.
+    enum Kind: Hashable { case phone, android, computer }
 
     /// `replacing`: the device to give a new config to, from its screen (M1). Its name, limit, pause and
     /// use stay, see `HotspotSession.openAddWindow(replacing:)`.
@@ -226,7 +228,7 @@ struct AddDeviceSheet: View {
                     }
                     // The code shows while step 2 is the current one too: only WireGuard can use it.
                     StepRow(number: 3, of: 4, mark: mark(steps[2], step: 3, current: current), lineDone: steps[2] == .done,
-                            title: kind == .phone ? "Scan the code with WireGuard" : "Get the file into WireGuard", id: "add.step3") {
+                            title: kind == .computer ? "Get the file into WireGuard" : "Scan the code with WireGuard", id: "add.step3") {
                         config(progress)
                     }
                     StepRow(number: 4, of: 4, mark: mark(steps[3], step: 4, current: current), lineDone: nil,
@@ -454,25 +456,28 @@ struct AddDeviceSheet: View {
     @ViewBuilder private func config(_ progress: AddDeviceProgress) -> some View {
         if let device = progress.device {
             note("\(device.name) has it")
-        } else if let ready = model.wireGuardReady, let config = model.wireGuardConfig(for: ready) {
-            // Fork only: on an IPv6 hotspot every kind's code and file name the iPhone, as before 1.13.
+        } else if let ready = model.wireGuardReady, let config = model.wireGuardConfig(for: ready, android: kind == .android) {
+            // Fork only: on an IPv6 hotspot an iPhone's or iPad's code and a computer's file name the
+            // iPhone, as before 1.13; Android's code has 172.20.10.1, which it reaches there.
             let code = ReadyCode.for(config)
             VStack(alignment: .leading, spacing: 14) {
                 if dynamicTypeSize.isAccessibilitySize {
                     // A segmented control keeps its small text at every size, so here the two kinds
                     // are full-width buttons, one under the other (#176).
-                    kindButton("Phone or tablet", .phone, id: "add.kind.phone")
+                    kindButton("iPhone or iPad", .phone, id: "add.kind.phone")
+                    kindButton("Android", .android, id: "add.kind.android")
                     kindButton("Computer or router", .computer, id: "add.kind.computer")
                 } else {
                     Picker("Kind of device", selection: $kind) {
-                        Text("Phone or tablet").tag(Kind.phone)
-                        Text("Computer or router").tag(Kind.computer)
+                        Text("iPhone, iPad").tag(Kind.phone)
+                        Text("Android").tag(Kind.android)
+                        Text("Computer").tag(Kind.computer)
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("add.kind")
                 }
                 switch kind {
-                case .phone:
+                case .phone, .android:
                     VStack(alignment: .leading, spacing: 14) { scan(code.qr) }
                         .transition(.opacity)
                 case .computer:
@@ -525,7 +530,7 @@ struct AddDeviceSheet: View {
                 .accessibilityIdentifier("add.qr")
         }
         // WireGuard for Android says Scan from QR code (#171).
-        Text("In WireGuard, tap + and Create from QR code. On Android, tap + and Scan from QR code.")
+        Text(kind == .android ? "In WireGuard, tap + and Scan from QR code." : "In WireGuard, tap + and Create from QR code.")
             .font(.subheadline)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)

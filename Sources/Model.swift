@@ -820,8 +820,8 @@ final class Model: ObservableObject {
         session.newConfig(peer)
     }
 
-    func wireGuardConfig(for ready: WireGuardSetup.Ready) -> String? {
-        session.wireGuardConfig(for: ready)
+    func wireGuardConfig(for ready: WireGuardSetup.Ready, android: Bool = false) -> String? {
+        session.wireGuardConfig(for: ready, android: android)
     }
 
     /// Continue on the screen before iOS asks: the check that makes it ask runs now.
