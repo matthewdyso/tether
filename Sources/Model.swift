@@ -379,8 +379,8 @@ final class Model: ObservableObject {
                            settleLocalNetworks(settings, secrets: secrets) // once the Keychain can be read
                            return !LocalNetworks.allowed(in: settings)
                        }, usageDefaults: settings, noteDefaults: settings, settingsDefaults: settings,
-                       resetDay: { ResetDay.saved(in: settings) }, hostName: MDNSHostName(log: Self.append), hadIPv6: addressKeeper.hadIPv6,
-                       pickedHostName: { pickedHostName.name },
+                       resetDay: { ResetDay.saved(in: settings) }, hostName: MDNSHostName(log: Self.append),
+                       pickedHostName: { pickedHostName.name }, hadIPv6: addressKeeper.hadIPv6,
                        cellular: { "\(Interfaces.pdpIp0(in: Interfaces.addresses())), \(cellular.dataLine())" },
                        internetVPN: { Interfaces.reading(nat64: WireGuardServer.nat64Prefix) },
                        onlyThroughVPN: { settings.bool(forKey: HotspotSession.onlyThroughVPNKey) },

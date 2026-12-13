@@ -210,6 +210,7 @@ final class HotspotSession {
     /// the shared file), so a device that connects with it is saved on the name, see `claimReady`.
     /// `mixed` once the sheet showed that code with an address too: the device may have scanned
     /// either, so it's saved on the address it reached, and its row asks for a new config after a change.
+    /// A 172.20.10.1 code isn't recorded, see `wireGuardConfig(for:android:)`.
     private var codeGiven: (key: Data, host: String, mixed: Bool)?
     /// What the cellular data has, like "pdp_ip0: IPv6, data line: LTE", read for the log when the
     /// hotspot goes away (#191).
@@ -1419,7 +1420,9 @@ final class HotspotSession {
     func wireGuardConfig(for ready: WireGuardSetup.Ready, android: Bool = false) -> String? {
         guard let base = deviceHost else { return nil }
         let host = android ? Hotspot.host : base
-        // By the key, not the address: a new code can take the same address.
+        // By the key, not the address: a new code can take the same address. Only a name or an IPv6
+        // address: a 172.20.10.1 code (Android's, or any before the hotspot's IPv6) is reached over
+        // IPv4, so claimReady saves that device on 172.20.10.1 anyway.
         if HostName.isName(host) || host.contains(":") {
             if let given = codeGiven, given.key == ready.publicKey {
                 codeGiven = (ready.publicKey, host, given.mixed || given.host != host)
