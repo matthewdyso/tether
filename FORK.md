@@ -33,6 +33,7 @@ Fork-only code was marked "Fork only" in comments; Comment Sicko removed most of
 - **VPN tests on a real network (2026-12-07).** `TETHER_LIVE_VPN=none|utun|ipv4only|blocks swift test --filter InterfacesLiveTests` reads the Mac's network (the simulator shares it); real readings are kept as tests.
 - **No Go server job in CI (2026-12-09).** GitHub couldn't give it a macOS runner; the user asked for it gone. Run `go -C WireGuard test ./...` (and `-race`) locally after Go changes. Keep it removed on a rebase.
 - **Android gets `172.20.10.1` (2026-12-12).** WireGuard for Android couldn't resolve `.local` ("DNS host ... failed to resolve", LG V60, Android 13), but Android takes IPv4 on the hotspot even on the IPv6-only carrier, and 172.20.10.1 never changes. Proven on that phone by hand (endpoint edited, pings through tun0).
+- **UI Sicko applied to all screens (2026-12-13, user: "apply all").** `d829ed2` removes upstream's elements too (step counter, caps labels, footers, Last handshake), so expect conflicts there on a rebase; keep the fork's version.
 - **Upstream PRs:** into the current `release-x.y`, no Claude attribution lines.
 
 ## Tested on devices
@@ -44,8 +45,7 @@ Fork-only code was marked "Fork only" in comments; Comment Sicko removed most of
 
 ## Next
 
-1. **UI Sicko** (new `ui-sicko` skill in `matthewdyso/claude-skills`) is reporting on Tether's screens; show the user the findings by screen, upstream vs fork, and apply only what they accept.
-1. **Push and install `ef51208`** (main screen VPN line) when the user asks. The user is building a Share shortcut (Set Personal Hotspot On, Set VPN Proton Connect, Wait 5 s, Start Tether); Shortcuts can't be made from the app.
+1. **Push and install** `ef51208` (main screen VPN line) and `d829ed2` (UI Sicko) when the user asks. The user is building a Share shortcut (Set Personal Hotspot On, Set VPN Proton Connect, Wait 5 s, Start Tether); Shortcuts can't be made from the app.
 1. **Android:** scan Add a device > Android on build 830; check with `adb logcat | grep WireGuard/`.
 1. **Comment Sicko's 7 MUST KILL refactors** (listed in `e4bb4d0`'s body), if the user wants them.
 2. **Try in use:** Stop Tether, Get Tether Status, Keep running with location, settings after a reinstall.
