@@ -43,11 +43,6 @@ struct NotificationsView: View {
             Section {
                 Button { model.askForNotices() } label: { DashLabel("Allow notifications") }
                     .accessibilityIdentifier("notices.allow")
-            } footer: {
-                Text("Until you allow them, Tether sends none. Tether also offers this on its main screen the first time it has something to tell you.")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.secondary)
-                    .accessibilityIdentifier("notices.allowFooter")
             }
             .paperRow()
         case .denied:

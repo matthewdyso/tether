@@ -9,7 +9,7 @@ final class SettingsKeepRunningTests: TetherUITestCase {
         launch(.sharing)
         openSettings()
         let toggle = reveal(app.switches["sharing.location"].firstMatch)
-        XCTAssertTrue(toggle.label.hasPrefix("Keep running with location"), toggle.label)
+        XCTAssertTrue(toggle.label.hasPrefix("Use location"), toggle.label)
         XCTAssertEqual(value(of: toggle), "0", "off at first")
         XCTAssertTrue(sectionHeader("Keep running").exists)
         XCTAssertEqual(showHelp("location", "location.footer").label, Self.footer)

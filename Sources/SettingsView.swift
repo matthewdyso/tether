@@ -89,14 +89,6 @@ struct SettingsView: View {
             .animation(PaperMotion.change(reduceMotion: reduceMotion), value: DNSChoice.controlD(typed: dnsControlD) == nil)
             .paperNavigationBar("Settings")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Text("Tether")
-                        .monoCaps()
-                        // Its own width: the bar gives a leading item less and cut it to "TET...".
-                        .fixedSize()
-                        .accessibilityHidden(true)
-                }
-                .sharedBackgroundVisibility(.hidden)
                 // The system's close button: a tinted text button fails contrast on the glass.
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(role: .close) { dismiss() }
@@ -205,7 +197,7 @@ struct SettingsView: View {
     private var keepRunning: some View {
         Section {
             helpText(Self.keepRunningHelp, id: "location.footer")
-            Toggle(isOn: $keepRunningWithLocation) { DashLabel("Keep running with location", note: "Through calls, Siri and alarms too.") }
+            Toggle(isOn: $keepRunningWithLocation) { DashLabel("Use location", note: "Through calls, Siri and alarms too.") }
                 .toggleStyle(.ink)
                 .onChange(of: keepRunningWithLocation) { model.syncWithHotspot() }
                 .accessibilityIdentifier("sharing.location")
@@ -232,7 +224,7 @@ struct SettingsView: View {
         .paperRow()
     }
 
-    static let dataHelp = "Data counts start again on this day each month. Set it to your plan's billing day so the limits match your carrier."
+    static let dataHelp = "So the data limits match your carrier's month."
 
     private var vpn: some View {
         Section {
@@ -312,24 +304,29 @@ struct SettingsView: View {
     private var hotspotName: some View {
         Section {
             helpText(Self.hotspotNameHelp, id: "hotspotName.footer")
-            TextField("Hotspot name", text: $typedHotspotName,
-                      prompt: Text(model.keyHotspotName.map { String($0.dropLast(".local".count)) } ?? "tether-xxxx")
-                        .foregroundStyle(Theme.secondary))
-                .foregroundStyle(Theme.ink)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.done)
-                .onSubmit(saveHotspotName)
-                .onChange(of: typedHotspotName) { hotspotNameProblem = nil }
-                .accessibilityIdentifier("hotspotName.field")
+            HStack(spacing: 0) {
+                TextField("Hotspot name", text: $typedHotspotName,
+                          prompt: Text(model.keyHotspotName.map { String($0.dropLast(".local".count)) } ?? "tether-xxxx")
+                            .foregroundStyle(Theme.secondary))
+                    .foregroundStyle(Theme.ink)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .onSubmit(saveHotspotName)
+                    .onChange(of: typedHotspotName) { hotspotNameProblem = nil }
+                    .fixedSize()
+                    .accessibilityIdentifier("hotspotName.field")
+                Text(".local")
+                    .foregroundStyle(Theme.secondary)
+                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
+            }
             if let hotspotNameProblem {
                 problem(hotspotNameProblem == .notAName
                         ? "Letters, digits and hyphens, up to 63, not starting or ending with a hyphen."
                         : "The name couldn't be saved. Try again once the iPhone is unlocked.")
                     .accessibilityIdentifier("hotspotName.problem")
             }
-            note("Devices find this iPhone as \(model.hotspotName ?? "tether-xxxx.local").")
-                .accessibilityIdentifier("hotspotName.now")
         } header: {
             header("Hotspot name", help: "hotspotName.footer", info: "hotspotName")
         }

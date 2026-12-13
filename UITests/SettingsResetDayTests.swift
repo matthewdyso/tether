@@ -4,7 +4,7 @@ import XCTest
 /// name the count then. The periods themselves are covered by the unit tests (MonthlyUsageTests,
 /// LimitTests), and the words by FormatTests.
 final class SettingsResetDayTests: TetherUITestCase {
-    static let footer = "Data counts start again on this day each month. Set it to your plan's billing day so the limits match your carrier."
+    static let footer = "So the data limits match your carrier's month."
     /// Starts the demo on the 15th. Read through the launch arguments, so the menu can't change it.
     private let onThe15th = ["-usage.resetDay", "15"]
     private let accessibilityXL = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]

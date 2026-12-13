@@ -24,7 +24,7 @@ final class HomeStatusTests: XCTestCase {
             (.localNetworkOff, "Devices can't connect", "Local Network is off for Tether", nil, false, #line),
             (.problem(.portTaken), "Port 51820 is taken", WireGuardProblem.portTaken.line, nil, false, #line),
             (.keptOut(onlyFamily: nil), "Devices kept out", "No VPN is on",
-             "No device gets through until a VPN is on. Turn your VPN on, or turn off Only share through a VPN in Settings.", false, #line),
+             "Turn your VPN on, or turn off Only share through a VPN in Settings.", false, #line),
             (.keptOut(onlyFamily: .ipv4), "Devices kept out", "Your VPN carries only IPv4",
              "This iPhone's IPv6 goes around it, so no device gets through. Turn on IPv6 in your VPN, or turn off Only share through a VPN in Settings.", false, #line),
             (.sharing, "Sharing", nil, nil, true, #line),
@@ -43,7 +43,7 @@ final class HomeStatusTests: XCTestCase {
         XCTAssertEqual(KeepAlivePolicy.grace, 600)
         XCTAssertEqual(WakeHelp.minutes, Int(KeepAlivePolicy.grace / 60))
         XCTAssertEqual(HomeStatus.sleepHint,
-                       "Open Tether before you turn the hotspot on. It waits 10 minutes after you leave it, then sleeps. To wake it without opening it, see Settings > Help.")
+                       "Tether sleeps 10 minutes after you leave it. Settings > Help has ways to wake it.")
         XCTAssertEqual(WakeHelp.title, "Start without opening Tether")
         XCTAssertEqual(WakeHelp.lines.last, "Each one wakes Tether for 10 minutes, the same as opening it.")
         XCTAssertEqual(WakeHelp.lines.count, 4)

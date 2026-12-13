@@ -135,7 +135,6 @@ final class NotificationsTests: TetherUITestCase {
         reveal(element("settings.notifications")).tap()
         XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 5))
         XCTAssertTrue(element("notices.allow").isHittable)
-        XCTAssertEqual(label(of: "notices.allowFooter"), "Until you allow them, Tether sends none. Tether also offers this on its main screen the first time it has something to tell you.")
         XCTAssertLessThan(element("notices.allow").frame.maxY, reveal(toggle("connected")).frame.minY, "Allow comes first")
         for kind in Self.kinds {
             XCTAssertFalse(reveal(toggle(kind)).isEnabled, kind)

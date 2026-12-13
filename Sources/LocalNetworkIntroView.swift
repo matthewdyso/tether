@@ -9,14 +9,10 @@ struct LocalNetworkIntroView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                // The app's name, as on top of Home. VoiceOver hears it in the title.
-                Text("Tether")
-                    .monoCaps()
-                    .accessibilityHidden(true)
-                    .padding(.top, 48)
                 Text("Tether needs Local Network")
                     .font(.system(.largeTitle, weight: .light))
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 48)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("intro.title")
                 Text("Your devices connect to Tether over the hotspot.")

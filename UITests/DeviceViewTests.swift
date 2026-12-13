@@ -62,7 +62,7 @@ final class DeviceViewTests: TetherUITestCase {
         openDevice("Windows PC")
         XCTAssertEqual(reveal(element("device.thisMonth")).label, "Not used this month", "no limit, no meter, no 0 bytes")
         XCTAssertEqual(reveal(element("device.limitFooter")).label,
-                       "Counts data both ways. With a limit, Tether pauses Windows PC when it reaches it, until the count resets on November 1.")
+                       "With a limit, Tether pauses Windows PC when it reaches it, until November 1.")
     }
 
     /// The Data limit is a menu: None, 5, 10, 20, 50 GB and Other amount, which asks for GB.
@@ -114,14 +114,12 @@ final class DeviceViewTests: TetherUITestCase {
         XCTAssertTrue(ping.contains("Ping") && ping.contains("4 ms"), ping)
         XCTAssertTrue(reveal(element("device.link.jitter")).label.contains("1 ms"))
         XCTAssertTrue(reveal(element("device.link.lost")).label.contains("0 of 20"))
-        let handshake = reveal(element("device.lastHandshake")).label
-        XCTAssertTrue(handshake.contains("Last handshake") && handshake.contains("Just now"), handshake)
         let footer = reveal(element("device.linkFooter")).label
         XCTAssertTrue(footer.hasPrefix("20 pings over the hotspot at") && footer.contains("5:59"), footer)
         XCTAssertTrue(reveal(app.buttons["device.measureLink"].firstMatch).exists)
         goBack(to: "Tether")
         openDevice("Windows PC")
-        assertNowhere(element("device.link.ping"), element("device.lastHandshake"), message: "not connected: no link section")
+        assertNowhere(element("device.link.ping"), message: "not connected: no link section")
     }
 
     /// A device that answers no ping says No reply, and that some devices don't answer pings (#378).

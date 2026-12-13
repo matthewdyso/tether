@@ -173,7 +173,6 @@ final class ProxyTests: TetherUITestCase {
         let pause = reveal(element("proxy.pause"))
         XCTAssertEqual(pause.label, "Pause")
         XCTAssertGreaterThan(pause.frame.minY, element("proxy.status").frame.maxY, "under the status")
-        XCTAssertTrue(app.staticTexts[Copy.proxyPauseFooter].exists)
         XCTAssertTrue(reveal(sectionHeader("Data through Tether")).exists)
         XCTAssertEqual(reveal(element("proxy.thisMonth")).label, "85 MB this month, 80 MB down, 5 MB up")
         let lastMonth = reveal(element("proxy.lastMonth"))
@@ -254,7 +253,7 @@ final class ProxyTests: TetherUITestCase {
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
         XCTAssertEqual(resume.label, "Resume")
         XCTAssertEqual(resume.frame.minY, place, accuracy: 30, "the same spot")
-        assertNowhere(element("proxy.pause"), app.staticTexts[Copy.proxyPauseFooter], element("proxy.speedHistory"))
+        assertNowhere(element("proxy.pause"), element("proxy.speedHistory"))
         goBack(to: "Tether")
         XCTAssertTrue(reveal(element("proxy.row")).label.contains("Paused"))
     }

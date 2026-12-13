@@ -1,6 +1,6 @@
 import CoreLocation
 
-/// The silent sound, and with Settings > Keep running with location on, location updates as well.
+/// The silent sound, and with Settings > Keep running > Use location on, location updates as well.
 /// iOS doesn't suspend an app that gets them, and a call, Siri or an alarm, which take the sound,
 /// leave them running. They start and stop with the sound, by `KeepAlivePolicy`, so the idle stop
 /// and the 10 minutes without a hotspot stop them too. Only the rough location from cell towers,

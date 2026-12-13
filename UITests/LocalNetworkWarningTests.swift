@@ -23,7 +23,7 @@ final class LocalNetworkWarningTests: TetherUITestCase {
             XCTAssertLessThan(element("add.localNetwork.title").frame.maxY, element("add.step1").frame.minY, "above the steps")
             XCTAssertEqual(label(of: "add.localNetwork.problem"), "iOS blocks Tether's answers to your devices until it's on.")
             XCTAssertEqual(reveal(element("add.localNetwork.open")).label, "Turn on in iOS Settings")
-            assertNowhere(text(containing: "This ticks off by itself"), message: "it won't, until Local Network is on")
+            assertNowhere(text(containing: "It ticks off by itself"), message: "it won't, until Local Network is on")
             // On a short screen like the iPhone Duo's, the main screen shows above the sheet.
             try audit(underSheet: onIPhoneDuo)
             app.terminate()
@@ -36,7 +36,7 @@ final class LocalNetworkWarningTests: TetherUITestCase {
         assertNowhere(element("localNetwork.problem"), element("localNetwork.open"))
         openAddDevice()
         reveal(element("add.step4"))
-        XCTAssertTrue(text(containing: "This ticks off by itself when it connects.").exists)
+        XCTAssertTrue(text(containing: "It ticks off by itself when it connects.").exists)
         assertNowhere(element("add.localNetwork.title"), element("add.localNetwork.open"))
     }
 }

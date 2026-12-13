@@ -1,9 +1,8 @@
 import XCTest
 
 /// Pausing a device on its screen (#74): Pause under its status, then Paused with Resume in the same
-/// spot, its row on the main screen, and the footer.
+/// spot, and its row on the main screen.
 final class DevicePauseTests: TetherUITestCase {
-    private let footer = "Pause stops it from connecting for a while, or until you resume it."
     private let lengths = ["For 30 minutes", "For 1 hour", "Until tomorrow", Copy.untilResumed]
 
     /// Taps Pause, which opens its menu.
@@ -28,7 +27,6 @@ final class DevicePauseTests: TetherUITestCase {
         let pause = reveal(element("device.pause"))
         XCTAssertEqual(pause.label, "Pause")
         XCTAssertGreaterThan(pause.frame.minY, status.frame.maxY, "under the status")
-        XCTAssertTrue(app.staticTexts[footer].exists)
         assertNowhere(element("device.resume"), element("device.statusDetail"))
     }
 
@@ -46,7 +44,7 @@ final class DevicePauseTests: TetherUITestCase {
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
         XCTAssertEqual(resume.label, "Resume")
         XCTAssertEqual(resume.frame.minY, place, accuracy: 30, "the same spot")
-        assertNowhere(element("device.pause"), app.staticTexts[footer])
+        assertNowhere(element("device.pause"))
         goBack(to: "Tether")
         let row = reveal(element("device.iPad"))
         XCTAssertTrue(row.label.contains("Paused"), row.label)
@@ -87,7 +85,6 @@ final class DevicePauseTests: TetherUITestCase {
         reveal(element("device.resume")).tap()
         XCTAssertTrue(element("device.pause").waitForExistence(timeout: 5))
         XCTAssertEqual(staticText("device.status").label, "Connected", "its tunnel stayed up")
-        XCTAssertTrue(app.staticTexts[footer].exists)
         assertNowhere(element("device.resume"), element("device.statusDetail"))
         goBack(to: "Tether")
         let row = reveal(element("device.iPad"))

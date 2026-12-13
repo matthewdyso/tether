@@ -600,7 +600,8 @@ struct StatusCard: View {
             }
             .padding(.top, hasBody ? 28 : 0)
             .transition(.opacity)
-            VPNStatusRow(model: model)
+            // Kept out already says there's no VPN three times: only the check-again button there.
+            VPNStatusRow(model: model, showsText: !status.keptOut)
                 .padding(.top, 20)
         }
         .padding(.top, 36)
@@ -637,6 +638,7 @@ struct StatusCard: View {
 /// the next round. Fork only.
 struct VPNStatusRow: View {
     @ObservedObject var model: Model
+    var showsText = true
     @State private var checking = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -646,21 +648,14 @@ struct VPNStatusRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            Circle()
-                .fill(model.vpnInterface != nil ? Theme.live : Theme.secondary.opacity(0.4))
-                .frame(width: 8, height: 8)
-                .accessibilityHidden(true)
-            Text("VPN")
-                .monoCaps()
-                .foregroundStyle(Theme.secondary)
-                .accessibilityHidden(true)
-            Text(text)
-                .font(.callout)
-                .foregroundStyle(Theme.ink)
-                .contentTransition(.opacity)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel("VPN: \(text)")
-                .accessibilityIdentifier("home.vpn")
+            if showsText {
+                Text(text)
+                    .font(.callout)
+                    .foregroundStyle(Theme.ink)
+                    .contentTransition(.opacity)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("home.vpn")
+            }
             Spacer(minLength: 8)
             Button {
                 checking = true

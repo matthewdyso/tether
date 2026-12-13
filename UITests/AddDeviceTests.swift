@@ -48,7 +48,7 @@ final class AddDeviceTests: TetherUITestCase {
         XCTAssertEqual(value(of: element("add.step3")), "")
         XCTAssertEqual(reveal(element("add.step4")).label, "Step 4 of 4, Turn it on in WireGuard")
         XCTAssertEqual(value(of: element("add.step4")), "")
-        XCTAssertTrue(text(containing: "In WireGuard, turn on the tunnel you just added. This ticks off by itself when it connects.").exists)
+        XCTAssertTrue(text(containing: "It ticks off by itself when it connects.").exists)
         XCTAssertEqual(label(of: "add.hotspotPath"), Copy.hotspotPath)
         XCTAssertTrue(app.segmentedControls.buttons["iPhone, iPad"].isSelected, "an iPhone or iPad first")
         XCTAssertTrue(app.segmentedControls.buttons["Android"].exists)
@@ -397,7 +397,7 @@ final class AddDeviceTests: TetherUITestCase {
         XCTAssertEqual(reveal(element("add.codeWindow")).label,
                        "Works while this screen is open, and for 10 minutes after you leave Tether. Closing this screen ends it.")
         assertNowhere(element("add.question"), element("add.result"), element("add.name"), element("add.done"))
-        XCTAssertTrue(text(containing: "This ticks off by itself").exists, "the old config connecting is not the new one")
+        XCTAssertTrue(text(containing: "It ticks off by itself").exists, "the old config connecting is not the new one")
         try audit(only: "add.")
         element("add.close").tap()
         waitUntilGone(element("add.step1"))

@@ -98,7 +98,7 @@ final class InterfacesTests: XCTestCase {
         XCTAssertEqual(VPNText.now(vpn: false, onlyFamily: .ipv4, onlyThroughVPN: false), "VPN for IPv4 only")
         XCTAssertEqual(VPNText.now(vpn: false, onlyFamily: .ipv6, onlyThroughVPN: false), "VPN for IPv6 only")
         XCTAssertEqual(VPNText.blocked(onlyFamily: nil),
-                       "No device gets through until a VPN is on. Turn your VPN on, or turn off Only share through a VPN in Settings.")
+                       "Turn your VPN on, or turn off Only share through a VPN in Settings.")
         XCTAssertEqual(VPNText.blocked(onlyFamily: .ipv4),
                        "This iPhone's IPv6 goes around it, so no device gets through. Turn on IPv6 in your VPN, or turn off Only share through a VPN in Settings.")
     }

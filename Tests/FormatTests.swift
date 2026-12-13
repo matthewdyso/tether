@@ -154,14 +154,4 @@ final class FormatTests: XCTestCase {
         XCTAssertEqual(Format.milliseconds(38.4), "38 ms")
         XCTAssertEqual(Format.milliseconds(1234), "1234 ms")
     }
-
-    /// The handshake's age in whole minutes, so the screen needn't tick.
-    func testTheHandshakeAgeIsInWholeMinutes() {
-        let now = Date(timeIntervalSince1970: 1_800_000_000)
-        XCTAssertEqual(Format.handshakeAge(now.addingTimeInterval(-30), now: now), "Just now")
-        XCTAssertEqual(Format.handshakeAge(now.addingTimeInterval(5), now: now), "Just now", "a clock a little behind the server's")
-        XCTAssertEqual(Format.handshakeAge(now.addingTimeInterval(-60), now: now), "1 min ago")
-        XCTAssertEqual(Format.handshakeAge(now.addingTimeInterval(-179), now: now), "2 min ago")
-        XCTAssertEqual(Format.handshakeAge(now.addingTimeInterval(-75 * 60), now: now), "75 min ago", "no hours: the row shows only while connected")
-    }
 }

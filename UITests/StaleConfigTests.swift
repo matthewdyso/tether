@@ -18,9 +18,9 @@ final class StaleConfigTests: TetherUITestCase {
             openAddDevice()
             XCTAssertEqual(reveal(element("add.stale")).label,
                            "A device is trying to connect with a config that no longer works. If it's this one, delete its tunnel in WireGuard and scan the code or get the file again.")
-            assertNowhere(text(containing: "This ticks off by itself"))
+            assertNowhere(text(containing: "It ticks off by itself"))
             // Back to the top: scrolled down to the warning, the first line sits under the sheet header.
-            reveal(element("add.install"))
+            reveal(element("add.step1"))
             // On a short screen like the iPhone Duo's, the main screen shows above the sheet.
             try audit(underSheet: onIPhoneDuo)
             app.terminate()

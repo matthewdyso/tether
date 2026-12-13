@@ -180,7 +180,6 @@ private struct LimitMeter: View {
 struct PauseSection: View {
     let paused: Bool
     let id: String
-    let footer: String
     let pause: (WireGuardSetup.PauseLength) -> Void
     let resume: () -> Void
 
@@ -214,9 +213,6 @@ struct PauseSection: View {
                         .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("\(id).pause")
-            } footer: {
-                Text(footer)
-                    .foregroundStyle(Theme.secondary)
             }
             .paperRow()
         }

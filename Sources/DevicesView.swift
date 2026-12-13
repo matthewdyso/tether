@@ -124,7 +124,6 @@ struct DeviceView: View {
                 }
                 .paperRow()
                 PauseSection(paused: current.paused != nil, id: "device",
-                             footer: "Pause stops it from connecting for a while, or until you resume it.",
                              pause: { model.pauseWireGuardDevice(peer.id, for: $0) },
                              resume: { model.resumeWireGuardDevice(peer.id) })
                 // Under Pause, so Pause and Resume stay in the same spot when it goes.
@@ -220,7 +219,7 @@ extension DeviceView {
             PaperHeader(title: "Data through Tether")
         } footer: {
             Text(current.limit == nil
-                 ? "Counts data both ways. With a limit, Tether pauses \(current.name) when it reaches it, until the count resets on \(resets)."
+                 ? "With a limit, Tether pauses \(current.name) when it reaches it, until \(resets)."
                  : "Counts data both ways. When \(current.name) reaches it, Tether pauses \(current.name) until the count resets. You can resume it sooner.")
                 .foregroundStyle(Theme.secondary)
                 .accessibilityIdentifier("device.limitFooter")
@@ -230,8 +229,8 @@ extension DeviceView {
 }
 
 extension DeviceView {
-    /// Its link to this iPhone (#378): ping, jitter and loss over the hotspot as last measured, and its
-    /// last handshake, in whole minutes so the screen doesn't tick. Only while it's connected.
+    /// Its link to this iPhone (#378): ping, jitter and loss over the hotspot as last measured. Only
+    /// while it's connected.
     private var linkSection: some View {
         let link = model.linkQuality[current.address] ?? LinkQuality()
         return Section {
@@ -239,13 +238,6 @@ extension DeviceView {
                 LabeledContent { Text(row.value).foregroundStyle(Theme.secondary) } label: { DashLabel(row.label) }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("device.link.\(row.id)")
-            }
-            if let handshake = model.wireGuardPeerStats[current.address]?.lastHandshake {
-                LabeledContent {
-                    Text(Format.handshakeAge(handshake, now: model.clockNow)).foregroundStyle(Theme.secondary)
-                } label: { DashLabel("Last handshake") }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("device.lastHandshake")
             }
             if !link.measuring {
                 Button { model.measureLink(of: peer.id) } label: {

@@ -9,7 +9,7 @@ final class StatusCardTests: TetherUITestCase {
         XCTAssertEqual(label(of: "status.hotspotPath"), Copy.hotspotPath)
         // Tether sleeps 10 minutes after it's left, which nothing said (H2).
         XCTAssertEqual(reveal(element("status.sleepHint")).label,
-                       "Open Tether before you turn the hotspot on. It waits 10 minutes after you leave it, then sleeps. To wake it without opening it, see Settings > Help.")
+                       "Tether sleeps 10 minutes after you leave it. Settings > Help has ways to wake it.")
         assertNowhere(element("status.headline"))
     }
 
@@ -73,7 +73,7 @@ final class StatusCardTests: TetherUITestCase {
         XCTAssertEqual(label(of: "status.title"), Copy.keptOut)
         XCTAssertEqual(label(of: "status.headline"), "No VPN is on")
         XCTAssertEqual(label(of: "vpn.blocked"),
-                       "No device gets through until a VPN is on. Turn your VPN on, or turn off Only share through a VPN in Settings.")
+                       "Turn your VPN on, or turn off Only share through a VPN in Settings.")
         assertNowhere(element("traffic.speeds"), element("traffic.history"), message: "nothing gets through, so no speeds")
         let ipad = reveal(element("device.iPad"))
         XCTAssertTrue(ipad.label.contains("Kept out, no VPN"), ipad.label)

@@ -31,8 +31,6 @@ enum Copy {
     static let dataLimit = "Data limit"
     /// The proxy while no connection is open on it (M4).
     static let notInUse = "Not in use"
-    /// The proxy's screen, under Pause (M4).
-    static let proxyPauseFooter = "Pause stops everything on it for a while, or until you resume it."
     /// The question before Turn off the proxy (M4).
     static let turnOffProxyTitle = "Turn off the proxy?"
     static let turnOffProxyMessage = "Every device on it loses its connection. Its data count and limit are kept."
@@ -43,7 +41,7 @@ enum Copy {
     static let proxyIsOn = "The proxy is on. To turn it off, tap Proxy under Devices."
 
     /// The foot of Home while sharing (M11), in sentence text.
-    static let stopHint = "To stop, turn off Personal Hotspot. Stop on the widget and in Control Center works only while Tether is not on screen."
+    static let stopHint = "To stop, turn off Personal Hotspot."
     /// A note on Home: Stop on a widget or in Control Center was pressed while Tether was open (M11).
     static let stopIgnored = "Stop does nothing while Tether is open. To stop, turn off Personal Hotspot."
     /// Every note on Home goes with this link, which takes it away (H3, M7, M11).

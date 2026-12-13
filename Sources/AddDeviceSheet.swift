@@ -197,7 +197,6 @@ struct AddDeviceSheet: View {
         let steps = progress.steps
         return ScrollViewReader { scroll in ScrollView {
             VStack(spacing: 24) {
-                stepCount(progress.heldByPause ? nil : progress.current, of: 4)
                 // Above the steps: a device scanned first would only learn after that it can't work.
                 if model.localNetworkDenied && !progress.finished {
                     localNetworkWarning
@@ -244,7 +243,7 @@ struct AddDeviceSheet: View {
                                 .foregroundStyle(LocalNetworkWarning.text)
                                 .accessibilityIdentifier("add.stale")
                         case (.waiting, let device?): note("Waiting for \(device.name) to connect")
-                        default: note("In WireGuard, turn on the tunnel you just added. This ticks off by itself when it connects.")
+                        default: note("It ticks off by itself when it connects.")
                         }
                     }
                 }
@@ -411,19 +410,6 @@ struct AddDeviceSheet: View {
 
     /// A short ease when a step's state changes. Nothing moves with Reduce Motion: it changes at once.
     private var motion: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.3) }
-
-    /// STEP 2 OF 4 above the steps, the digit rolling to the next one. VoiceOver reads the step with
-    /// each title instead, see `StepRow`. Gone once every step is done.
-    @ViewBuilder private func stepCount(_ step: Int?, of total: Int) -> some View {
-        if let step {
-            Text("Step \(step) of \(total)")
-                .monoCaps()
-                .contentTransition(.numericText(value: Double(step)))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityHidden(true)
-                .transition(.opacity)
-        }
-    }
 
     private func mark(_ step: AddDeviceProgress.Step, step number: Int, current: Int) -> StepMark.Look {
         switch step {
@@ -638,7 +624,6 @@ struct AddDeviceSheet: View {
         let blocked = ProxyStatus.blocked(model.proxy)
         return ScrollView {
             VStack(spacing: 24) {
-                stepCount(working ? nil : hotspot ? 2 : 1, of: 3)
                 if model.localNetworkDenied && !working {
                     localNetworkWarning
                         .frame(maxWidth: .infinity, alignment: .leading)

@@ -81,7 +81,7 @@ struct ProxyView: View {
                 .animation(PaperMotion.change(reduceMotion: reduceMotion), value: rows(servers: servers.count))
             }
             .paperRow()
-            PauseSection(paused: proxy.paused != nil, id: "proxy", footer: Copy.proxyPauseFooter,
+            PauseSection(paused: proxy.paused != nil, id: "proxy",
                          pause: { model.pauseWireGuardDevice(proxy.id, for: $0) },
                          resume: { model.resumeWireGuardDevice(proxy.id) })
             DeviceSpeedSection(history: model.deviceSpeed.history, shown: model.proxyOn && status.letsThrough, identifier: "proxy.speedHistory")

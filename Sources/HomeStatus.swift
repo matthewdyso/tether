@@ -58,11 +58,15 @@ enum HomeStatus: Equatable {
     /// The live dot and the speeds: only while something can get through.
     var live: Bool { self == .sharing }
 
+    var keptOut: Bool {
+        if case .keptOut = self { return true }
+        return false
+    }
+
     /// The waiting hint on Home (H2), after the way to turn on the hotspot: Tether sleeps once it's
     /// left for `KeepAlivePolicy.grace` with no device, which nothing said.
     static var sleepHint: String {
-        "Open Tether before you turn the hotspot on. It waits \(WakeHelp.minutes) minutes after you leave it, then sleeps. "
-            + "To wake it without opening it, see Settings > Help."
+        "Tether sleeps \(WakeHelp.minutes) minutes after you leave it. Settings > Help has ways to wake it."
     }
 }
 

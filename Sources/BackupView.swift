@@ -375,18 +375,11 @@ private struct PassphraseField: View {
     }
 }
 
-/// TETHER on the left and the system's close button, as in Settings.
+/// The system's close button, as in Settings.
 private struct BackupToolbar: ToolbarContent {
     let close: () -> Void
 
     var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Text("Tether")
-                .monoCaps()
-                .fixedSize()
-                .accessibilityHidden(true)
-        }
-        .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .topBarTrailing) {
             Button(role: .close, action: close)
                 .accessibilityIdentifier("backup.close")

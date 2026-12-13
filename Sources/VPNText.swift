@@ -38,7 +38,7 @@ enum VPNText {
     /// The status card's text under that line while the devices are kept out (H1).
     static func blocked(onlyFamily: Interfaces.Family?) -> String {
         guard let family = onlyFamily else {
-            return "No device gets through until a VPN is on. Turn your VPN on, or turn off Only share through a VPN in Settings."
+            return "Turn your VPN on, or turn off Only share through a VPN in Settings."
         }
         let other = family.other.rawValue
         return "This iPhone's \(other) goes around it, so no device gets through. Turn on \(other) in your VPN, or turn off Only share through a VPN in Settings."
