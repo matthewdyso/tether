@@ -4,15 +4,14 @@ What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/teth
 
 ## Where things stand (2026-12-07)
 
-- `fork-main` is upstream's `main` (`56f8abd`, v1.15.1 plus #416–#420) plus the fork's commits. Rebased 2026-12-07; the old branch is `backup/fork-main-pre-rebase-6`.
-- On the iPhone: build 830 (`2784bde`: Android choice, review fixes, Comment Sicko), installed 2026-12-13 at the user's request; **don't install on the phone** unless asked. Disconnect the Mac's company VPN first (it routes 192.168.1.0/24).
-- `swift test`: 983 pass (the live VPN check skips without `TETHER_LIVE_VPN`). Settings UI tests: 37 pass on the iPhone 18 Pro simulator (2026-12-07).
+- `fork-main` is upstream's `main` (`b998d33`: v1.15.1, #416–#423) merged into the fork (`f8906eb`, 2026-12-13), plus #421's Go crypto bump from `release-1.15`. Before the merge: `backup/fork-main-pre-rebase-7`.
+- On the iPhone: build 843 (`498076d`: the upstream merge, main screen VPN line, UI Sicko), installed 2026-12-13 at the user's request; **don't install on the phone** unless asked. Disconnect the Mac's company VPN first (it routes 192.168.1.0/24).
+- `swift test`: 983 pass after the merge. The full UI suite (213 tests, ~1.5 h serial) was stopped at the user's request; the 14 classes UI Sicko touched passed before the merge. Use `-parallel-testing-enabled YES` next time (the live VPN check skips without `TETHER_LIVE_VPN`). Settings UI tests: 37 pass on the iPhone 18 Pro simulator (2026-12-07).
 
 ## Fork-only features
 
 | Feature | Files | Why it isn't upstream |
 |---|---|---|
-| On an IPv6-only carrier every config names the iPhone (`tether-xxxx.local`), with the IPv6 address as a comment, as before 1.13 (#65) | `HotspotSession.swift` (`deviceHost`, `address(reachedFrom:)`, `codeGiven`), `WireGuardSetup.clientConfig(fallback:)` | Upstream names it only in a separate Mac link on the page |
 | Settings > Hotspot name: pick the `.local` name in place of `tether-xxxx` | `HostName.swift` (`PickedHostName`), `SettingsView.swift` | Upstream names it from the key only. The fork had it before 1.13 and lost it in that rebase; restored 2026-12-07 with the same Keychain item (`tether.hostname`) |
 | Add a device > Android: its code has `172.20.10.1` (iPhone/iPad keep the name) | `AddDeviceSheet.swift` (`Kind.android`), `HotspotSession.wireGuardConfig(for:android:)` | Upstream has one Phone or tablet code |
 | Main screen VPN line (Through a VPN / Checking / No VPN) with a check-again button | `MainView.swift` (`VPNStatusRow`), `VPNText.home`, `HotspotSession.vpnConfirming` | Upstream shows the VPN only in Settings and when devices are kept out |
@@ -26,7 +25,6 @@ Fork-only code was marked "Fork only" in comments; Comment Sicko removed most of
 
 - **Upstream's version wins where both exist.**
 - **Comment Sicko (pstack) on fork code only (2026-12-12, user's choice).** The fork's own comments are cut to platform/vendor gotchas and issue links; upstream's stay, so rebases don't conflict.
-- **Every config names the iPhone, as before 1.13 (2026-12-07)**, while mDNS answers it; Android excepted (below). `560e80e`, `691afbe`. No PR.
 - **The Keychain copy of settings stays next to upstream's Backup.**
 - **Signing (2026-12-03).** Free SideStore, or $99 Apple Developer Program; not cheap certificate sellers (`0cee79f`).
 - **The fork sits on upstream `main` (2026-12-07).**
@@ -34,6 +32,8 @@ Fork-only code was marked "Fork only" in comments; Comment Sicko removed most of
 - **No Go server job in CI (2026-12-09).** GitHub couldn't give it a macOS runner; the user asked for it gone. Run `go -C WireGuard test ./...` (and `-race`) locally after Go changes. Keep it removed on a rebase.
 - **Android gets `172.20.10.1` (2026-12-12).** WireGuard for Android couldn't resolve `.local` ("DNS host ... failed to resolve", LG V60, Android 13), but Android takes IPv4 on the hotspot even on the IPv6-only carrier, and 172.20.10.1 never changes. Proven on that phone by hand (endpoint edited, pings through tun0).
 - **UI Sicko applied to all screens (2026-12-13, user: "apply all").** `d829ed2` removes upstream's elements too (step counter, caps labels, footers, Last handshake), so expect conflicts there on a rebase; keep the fork's version.
+- **Upstream took the `.local` configs as #423 (2026-12-09)**, from the fork's commits, without the picked name. Upstream's version wins: `hadIPv6` gates the name, and `claimReady` no longer guesses the name for a code the sheet never showed. Only a name or IPv6 code is recorded in `codeGiven` (fork), so Android's 172.20.10.1 doesn't make it mixed.
+- **Catch-up by merge, not rebase (2026-12-13)**, when upstream rewrote what many fork commits touch: one resolution instead of ten. No force-push needed.
 - **Upstream PRs:** into the current `release-x.y`, no Claude attribution lines.
 
 ## Tested on devices
@@ -45,7 +45,7 @@ Fork-only code was marked "Fork only" in comments; Comment Sicko removed most of
 
 ## Next
 
-1. **Push and install** `ef51208` (main screen VPN line) and `d829ed2` (UI Sicko) when the user asks. The user is building a Share shortcut (Set Personal Hotspot On, Set VPN Proton Connect, Wait 5 s, Start Tether); Shortcuts can't be made from the app.
+1. **Push** `fork-main` when the user asks (build 843 is on the phone, not pushed) when the user asks. The user is building a Share shortcut (Set Personal Hotspot On, Set VPN Proton Connect, Wait 5 s, Start Tether); Shortcuts can't be made from the app.
 1. **Android:** scan Add a device > Android on build 830; check with `adb logcat | grep WireGuard/`.
 1. **Comment Sicko's 7 MUST KILL refactors** (listed in `e4bb4d0`'s body), if the user wants them.
 2. **Try in use:** Stop Tether, Get Tether Status, Keep running with location, settings after a reinstall.
