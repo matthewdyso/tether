@@ -150,7 +150,7 @@ class TetherUITestCase: XCTestCase {
         let limit = list.frame.height * 0.6
         let distance = min(max(distance, -limit), limit)
         // In the list's left margin, clear of the rows and buttons: a drag that starts on a button can press it. At
-        // the largest text size, one from the middle pressed Computer or router on the Add a device sheet, which then
+        // the largest text size, one from the middle pressed a kind button (then Computer or router) on the Add a device sheet, which then
         // had no QR code to scroll to. At least 8 points from the screen's edge, where a
         // drag on a full-width list didn't scroll it.
         let x = max(list.frame.minX + 2, 8) - list.frame.minX

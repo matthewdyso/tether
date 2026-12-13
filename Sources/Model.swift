@@ -544,6 +544,8 @@ final class Model: ObservableObject {
     /// See `HotspotSession.hotspotName`.
     var hotspotName: String? { session.hotspotName }
     var hotspotNameAnswered: Bool { session.hotspotNameAnswered }
+    /// See `HotspotSession.onIPv6OnlyCarrier`. Fork only.
+    var onIPv6OnlyCarrier: Bool { session.onIPv6OnlyCarrierNow }
     /// The name in Settings > Hotspot name, without .local, nil for the one from the key. Fork only.
     var pickedHotspotName: String? { pickedHostName.label }
     /// See `HotspotSession.keyHotspotName`.

@@ -6,8 +6,8 @@ name: CI
 on:
   pull_request:
   push:
-  # Weekly as well, so govulncheck sees new Go advisories, which Dependabot doesn't cover for the
-  # standard library, and a runner image that dropped the pinned Xcode shows (#145).
+  # Weekly as well, so a runner image that dropped the pinned Xcode shows (#145). (Fork: govulncheck
+  # went with the Go job.)
   schedule:
     - cron: "17 6 * * 1"
 
@@ -24,9 +24,9 @@ permissions: {}
 
 jobs:
   # A commit goes through its issue branch, a batch branch, the release branch and main. The same
-  # commit is the same tree, so once a push run passed on any branch, the macOS jobs aren't run again:
+  # commit is the same tree, so once a push run passed on any branch, the macOS job isn't run again:
   # that was about a third of the macOS minutes, and each rerun was another chance at a flake, which
-  # on main quietly cost a release (#144). The weekly run always runs, for govulncheck.
+  # on main quietly cost a release (#144). The weekly run always runs, to catch a runner image change.
   passed-before:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -39,7 +39,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # A lookup that fails counts as none, so the macOS jobs run and decide CI's result.
+          # A lookup that fails counts as none, so the macOS job runs and decides CI's result.
           count=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" --jq .total_count) || count=0
           echo "Push runs that passed on $GITHUB_SHA: $count"
           echo "passed=$([[ $count != 0 ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
@@ -47,6 +47,7 @@ jobs:
   # Fork only: no Go server job. GitHub couldn't give it a macOS runner (three 15-minute waits on
   # 2026-12-09), so it failed without running; the user asked for it gone. Run its tests locally:
   # go -C WireGuard test ./... and go -C WireGuard test -race -timeout 20m ./...
+  # Its fuzzing and govulncheck steps went with it; they're in this file's history before 4f8e609.
   app:
     name: App
     needs: passed-before
@@ -58,7 +59,7 @@ jobs:
     runs-on: macos-26
     permissions:
       contents: read
-      id-token: write # Codecov's upload, as in the Go job
+      id-token: write # Codecov's upload signs in with OIDC on a push, so no token is stored
     timeout-minutes: 30 # an estimate of about 4 minutes
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,7 +69,7 @@ jobs:
       - uses: ./.github/actions/build-tools
       - name: Build the WireGuard server
         run: scripts/build-wireguard.sh # swift test links its macOS slice
-      # The coverage total of Sources/ goes in the run's summary, like the Go one.
+      # The coverage total of Sources/ goes in the run's summary.
       - name: Unit tests
         run: |
           swift test --enable-code-coverage

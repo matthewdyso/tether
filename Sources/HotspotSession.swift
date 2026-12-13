@@ -204,10 +204,11 @@ final class HotspotSession {
     private let hostName: HostNamePublishing?
     /// The name picked in Settings, with .local, nil for the one from the key. Fork only.
     private let pickedHostName: @MainActor () -> String?
-    /// The ready code's key and the host of the config Add a device showed for it (the QR code
-    /// and the shared file), so a device that connects with it is saved on the name, see `claimReady`.
-    /// `mixed` once the sheet showed that code with the address too: the device may have scanned
-    /// either, so it's saved on the address it reached, and its row asks for a new config after a change.
+    /// The ready code's key and the host a device would reach over IPv6 that Add a device showed for
+    /// it (the QR code and the shared file), so a device that connects with it is saved on the name,
+    /// see `claimReady`. `mixed` once the sheet showed that code with an IPv6 address too: the device
+    /// may have scanned either, so it's saved on the address it reached, and its row asks for a new
+    /// config after a change. Android's 172.20.10.1 isn't recorded: its handshake comes over IPv4.
     private var codeGiven: (key: Data, host: String, mixed: Bool)?
     /// What the cellular data has, like "pdp_ip0: IPv6, data line: LTE", read for the log when the
     /// hotspot goes away (#191).
@@ -259,21 +260,33 @@ final class HotspotSession {
     private(set) var vpnInterface: String? { willSet { willChange() } }
     /// The probes' line last logged, see `checkVPN`. Fork only.
     private var vpnProbesSaid = ""
-    /// A tunnel that blocks the other family, and since when every reading has said so. Fork only.
-    private var blockingSince: (tunnel: String, at: Date)?
-    /// How long a tunnel that blocks the other family must hold before it counts: a route that fails
-    /// for a moment (#330) comes back within seconds. Fork only.
+    /// A tunnel that blocks IPv6, see `Interfaces.Reading.blocksOther`: since when the readings have
+    /// said so, the last one that did, and how many. Fork only.
+    private var blocking: (tunnel: String, since: Date, last: Date, readings: Int)?
+    /// How long, and over how many readings, a tunnel that blocks IPv6 must hold before it counts: a
+    /// route that fails for a moment (#330) comes back within seconds. A gap longer than
+    /// `blockingGap` between two readings starts it again, so two readings an hour apart don't
+    /// count. Background rounds come every 15 s or so. Fork only.
     static let blockingHolds: TimeInterval = 20
+    static let blockingReadings = 3
+    static let blockingGap: TimeInterval = 30
 
-    /// The tunnel that blocks the other family, once every reading for `blockingHolds` has said so;
-    /// nil before, and as soon as one doesn't. Fork only.
+    /// The tunnel that blocks IPv6 once it has held, see `blockingHolds`; nil before, and as soon as
+    /// a reading doesn't say so, a full VPN's included. Fork only.
     private func heldBlockingTunnel(_ tunnel: String?) -> String? {
         guard let tunnel else {
-            blockingSince = nil
+            blocking = nil
             return nil
         }
-        if blockingSince?.tunnel != tunnel { blockingSince = (tunnel, now()) }
-        return now().timeIntervalSince(blockingSince!.at) >= Self.blockingHolds ? tunnel : nil
+        let now = now()
+        if let held = blocking, held.tunnel == tunnel, now.timeIntervalSince(held.last) <= Self.blockingGap {
+            blocking = (tunnel, held.since, now, held.readings + 1)
+        } else {
+            blocking = (tunnel, now, now, 1)
+            log("\(tunnel) carries IPv4 and blocks IPv6: it counts as the VPN if that holds for \(Int(Self.blockingHolds)) s")
+        }
+        guard let held = blocking else { return nil }
+        return now.timeIntervalSince(held.since) >= Self.blockingHolds && held.readings >= Self.blockingReadings ? tunnel : nil
     }
     /// Settings > Only share through a VPN is on and no VPN carries the internet, so the server lets
     /// no device through, nor the proxy, see `serverSetup`. Nothing saved changes: they're let through
@@ -724,14 +737,16 @@ final class HotspotSession {
     func checkVPN() {
         vpnRead = true
         let reading = internetVPN()
-        let vpn = reading.vpn ?? heldBlockingTunnel(reading.blocksOther)
+        // Every reading, a full VPN's too, so a hold never outlasts a reading that didn't say so.
+        let held = heldBlockingTunnel(reading.vpn == nil ? reading.blocksOther : nil)
+        let vpn = reading.vpn ?? held
         if vpn != vpnInterface {
-            let blocks = reading.vpn == nil && vpn != nil ? ", which blocks the other family" : ""
+            let blocks = reading.vpn == nil && vpn != nil ? ", which blocks IPv6" : ""
             log(vpn.map { "the internet goes out through a VPN (\($0))\(blocks)" } ?? "the internet goes out without a VPN")
             vpnInterface = vpn
         }
         // Fork only: why, once each time a route changes, so a "without a VPN" can be told apart
-        // from a probe that failed (a tunnel that blocks IPv6, say).
+        // from a probe that failed.
         if !reading.probes.isEmpty, reading.probes != vpnProbesSaid {
             log("VPN check: \(reading.probes)")
             vpnProbesSaid = reading.probes
@@ -1333,6 +1348,9 @@ final class HotspotSession {
         return boundHost
     }
 
+    /// The carrier gives the iPhone IPv6 only, for Add a device's first choice. Fork only.
+    var onIPv6OnlyCarrierNow: Bool { onIPv6OnlyCarrier }
+
     /// The name for Get Tether Status in Shortcuts, with .local, whether or not mDNS answers it now.
     /// Fork only.
     var hotspotName: String? { name }
@@ -1396,23 +1414,28 @@ final class HotspotSession {
         return boundHosts.contains(host) ? nil : .oldAddress
     }
 
-    /// The config of the QR code and the shared file. None while there's no `deviceHost`, so no config
-    /// is made that can't connect. On a carrier that gives the iPhone IPv6 only it names the iPhone,
-    /// for a phone, a computer or a router alike, as the fork did before 1.13, so the device keeps
-    /// connecting after the next cellular session's new address (#65).
+    /// The config of the QR code and the shared file. None while there's no `deviceHost`, for any
+    /// kind, so no config is made that can't connect. On a carrier that gives the iPhone IPv6 only it
+    /// names the iPhone for an iPhone, iPad, computer or router, as the fork did before 1.13, so the
+    /// device keeps connecting after the next cellular session's new address (#65).
     ///
     /// `android`, fork only: Android's code has 172.20.10.1. Its WireGuard can't look the name up (on
     /// the user's LG V60, Android 13: "DNS host tether-0078.local failed to resolve", since Android
-    /// keeps .local lookups off a VPN and WireGuard looks it up as its VPN starts), but Android takes
-    /// IPv4 on the hotspot even on an IPv6-only carrier (172.20.10.4 there), and 172.20.10.1 never
+    /// keeps .local lookups off a VPN and WireGuard looks it up as its VPN starts), but that LG took
+    /// IPv4 on the hotspot even on the IPv6-only carrier (172.20.10.4), and 172.20.10.1 never
     /// changes, so the device never needs a new config.
     func wireGuardConfig(for ready: WireGuardSetup.Ready, android: Bool = false) -> String? {
-        guard let host = android ? Hotspot.host : deviceHost else { return nil }
-        // By the key, not the address: a new code can take the same address.
-        if let given = codeGiven, given.key == ready.publicKey {
-            codeGiven = (ready.publicKey, host, given.mixed || given.host != host)
-        } else {
-            codeGiven = (ready.publicKey, host, false)
+        guard let base = deviceHost else { return nil }
+        let host = android ? Hotspot.host : base
+        // Only a host a device reaches over IPv6 (the name or an IPv6 address) is recorded: a code
+        // reached over IPv4 is told apart by its handshake, so showing Android's code doesn't make
+        // the name's mixed. By the key, not the address: a new code can take the same address.
+        if HostName.isName(host) || host.contains(":") {
+            if let given = codeGiven, given.key == ready.publicKey {
+                codeGiven = (ready.publicKey, host, given.mixed || given.host != host)
+            } else {
+                codeGiven = (ready.publicKey, host, false)
+            }
         }
         return wireGuardConfig(for: ready, host: host)
     }

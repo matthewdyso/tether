@@ -50,14 +50,25 @@ final class AddDeviceTests: TetherUITestCase {
         XCTAssertEqual(value(of: element("add.step4")), "")
         XCTAssertTrue(text(containing: "In WireGuard, turn on the tunnel you just added. This ticks off by itself when it connects.").exists)
         XCTAssertEqual(label(of: "add.hotspotPath"), Copy.hotspotPath)
-        XCTAssertTrue(app.segmentedControls.buttons["Phone or tablet"].isSelected, "a phone or tablet first")
-        XCTAssertTrue(app.segmentedControls.buttons["Computer or router"].exists)
+        XCTAssertTrue(app.segmentedControls.buttons["iPhone, iPad"].isSelected, "an iPhone or iPad first")
+        XCTAssertTrue(app.segmentedControls.buttons["Android"].exists)
+        XCTAssertTrue(app.segmentedControls.buttons["Computer"].exists)
         XCTAssertEqual(element("add.qr").label, "QR code for the next device")
-        // The iOS app's wording and the Android app's (#171).
-        XCTAssertEqual(reveal(element("add.scan")).label, "In WireGuard, tap + and Create from QR code. On Android, tap + and Scan from QR code.")
+        // The iOS app's wording, and the Android app's on its own choice (#171).
+        XCTAssertEqual(reveal(element("add.scan")).label, "In WireGuard, tap + and Create from QR code.")
         // It stops working later (#29), and nothing else would say so (#91).
         XCTAssertEqual(reveal(element("add.codeWindow")).label, Self.windowNote)
         assertNowhere(element("add.address"), element("add.share"), element("add.result"), element("add.done"), element("add.joinFirst"))
+    }
+
+    /// Fork only: Android has its own choice, with the Android app's words, and its code shows.
+    func testAndroidHasItsOwnChoice() {
+        launch(.waiting)
+        openAddDevice()
+        app.segmentedControls.buttons["Android"].tap()
+        XCTAssertEqual(label(of: "add.step3"), "Step 3 of 4, Scan the code with WireGuard")
+        XCTAssertEqual(element("add.qr").label, "QR code for the next device")
+        XCTAssertEqual(reveal(element("add.scan")).label, "In WireGuard, tap + and Scan from QR code.")
     }
 
     /// A computer gets the page's address as text, a button that copies it, and the file to share. Not a
@@ -65,7 +76,7 @@ final class AddDeviceTests: TetherUITestCase {
     func testAComputerOrRouterGetsTheAddressAndTheFile() {
         launch(.waiting)
         openAddDevice()
-        app.segmentedControls.buttons["Computer or router"].tap()
+        app.segmentedControls.buttons["Computer"].tap()
         XCTAssertEqual(label(of: "add.step3"), "Step 3 of 4, Get the file into WireGuard")
         XCTAssertEqual(reveal(element("add.laptop")).label, "Open this in the computer's browser while Tether is on screen:")
         let address = reveal(element("add.address"))
@@ -140,21 +151,24 @@ final class AddDeviceTests: TetherUITestCase {
         XCTAssertLessThan(abs(step1.frame.minX - install.frame.minX), 20, "the title starts at the card's edge, not after the mark")
         XCTAssertEqual(app.segmentedControls.count, 0)
         let phone = reveal(element("add.kind.phone"), maxSwipes: 30)
-        XCTAssertTrue(phone.isSelected, "a phone or tablet first")
-        XCTAssertEqual(phone.label, "Phone or tablet")
+        XCTAssertTrue(phone.isSelected, "an iPhone or iPad first")
+        XCTAssertEqual(phone.label, "iPhone or iPad")
+        let android = element("add.kind.android")
+        XCTAssertEqual(android.label, "Android")
+        XCTAssertGreaterThanOrEqual(android.frame.minY, phone.frame.maxY, "under the iPhone's, above the computer's")
         let window = app.windows.firstMatch.frame
         XCTAssertGreaterThan(phone.frame.width, window.width * 0.6, "full width")
         XCTAssertGreaterThan(phone.frame.height, 60, "it grows with the text")
         let computer = element("add.kind.computer")
         XCTAssertEqual(computer.label, "Computer or router")
         XCTAssertFalse(computer.isSelected)
-        XCTAssertGreaterThanOrEqual(computer.frame.minY, phone.frame.maxY, "under it, not beside it")
+        XCTAssertGreaterThanOrEqual(computer.frame.minY, android.frame.maxY, "under it, not beside it")
         // Scrolled here, so the audit leaves contrast out (see audit), and the selected button's white
         // text is read from the pixels once it's still, like the other filled buttons.
         try audit(types: structuralAudit, only: "add.kind")
         waitUntilStill(phone)
         let ratio = textContrast(of: phone)
-        XCTAssertGreaterThanOrEqual(ratio, 4.5, "Phone or tablet, selected: \(ratio):1")
+        XCTAssertGreaterThanOrEqual(ratio, 4.5, "iPhone or iPad, selected: \(ratio):1")
         waitUntilStill(reveal(computer, maxSwipes: 30)) // a tap while it still scrolls can miss
         computer.tap()
         let selected = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: computer)

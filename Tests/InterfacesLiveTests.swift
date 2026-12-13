@@ -3,7 +3,7 @@ import XCTest
 
 /// The VPN check on this machine's real network, not the fakes the other tests use. `swift test` runs
 /// on the Mac, and the app in the iOS simulator reads the Mac's network too, so a VPN on the Mac
-/// (Tailscale with an exit node, WireGuard, Proton) is checked end to end here. Skipped unless
+/// (Tailscale with an exit node, WireGuard, a company VPN) can be checked end to end here. Skipped unless
 /// TETHER_LIVE_VPN says what to expect:
 ///
 ///     TETHER_LIVE_VPN=none swift test --filter InterfacesLiveTests     # no VPN on
@@ -15,14 +15,15 @@ import XCTest
 final class InterfacesLiveTests: XCTestCase {
     func testTheVPNCheckOnThisMachinesNetwork() throws {
         guard let expect = ProcessInfo.processInfo.environment["TETHER_LIVE_VPN"] else {
-            throw XCTSkip("set TETHER_LIVE_VPN to none, utun or ipv4only to check this machine's network")
+            throw XCTSkip("set TETHER_LIVE_VPN to none, utun, ipv4only or blocks to check this machine's network")
         }
         let addresses = Interfaces.addresses()
         print("interfaces:\n  " + addresses.joined(separator: "\n  "))
         for probe in Interfaces.internetProbes { print("route to \(probe): \(Interfaces.route(toward: probe))") }
-        // No NAT64 prefix on a Mac with IPv4; the reading then probes only the four addresses.
+        // With an IPv4 route only the four addresses are probed; without one, nil means the
+        // well-known NAT64 prefix.
         let reading = Interfaces.reading(nat64: { nil })
-        print("reading: vpn \(reading.vpn ?? "none"), only \(reading.onlyFamily?.rawValue ?? "-")")
+        print("reading: vpn \(reading.vpn ?? "none"), only \(reading.onlyFamily?.rawValue ?? "-"), blocks IPv6 \(reading.blocksOther ?? "-")")
         print("probes: \(reading.probes)")
         XCTAssertFalse(reading.probes.isEmpty, "the log says why")
         switch expect {
@@ -65,10 +66,9 @@ final class InterfacesRecordedTests: XCTestCase {
     }
 }
 
-/// A tunnel that carries one family and blocks the other (fork only), as recorded on the Mac on
-/// 2026-12-08 with WireGuard's tunnel to Tether on: Address 10.7.0.2/32 only, AllowedIPs ::/0, so
-/// IPv6 finds no route while the Mac's Wi-Fi has IPv6. Proton VPN on iOS, which turns IPv6 off,
-/// reads the same on an IPv6-only carrier.
+/// A tunnel that carries IPv4 and blocks IPv6 (fork only), as recorded on the Mac on 2026-12-08
+/// with WireGuard's tunnel to Tether on (Address 10.7.0.2/32 only, AllowedIPs ::/0), and on
+/// 2026-12-09 with a company VPN: IPv6 finds no route while the Mac's Wi-Fi has IPv6.
 final class InterfacesBlockingTests: XCTestCase {
     private let addresses = [
         "en0: 2600:4041:583c:c400:b477:5a9:5519:aad6", "en0: 192.168.1.174", "utun7: 10.7.0.2",
@@ -117,6 +117,28 @@ final class InterfacesBlockingTests: XCTestCase {
                            addresses: ["en0: 2600:4041:583c:c400:15bb:b746:b1c4:c82c", "en0: 192.168.1.174",
                                        "utun4: 172.16.35.54", "ipsec0: 2607:fb91:797c:a1f:1c5b:cf9d:b9e3:6c7a"])
         XCTAssertEqual(read.blocksOther, "utun4")
+    }
+
+    /// Not the other way round: a tunnel that carries IPv6 while IPv4 has no route doesn't block
+    /// IPv4, whose traffic would leave through NAT64 (nat64.go), maybe on Wi-Fi around the tunnel.
+    func testATunnelForIPv6WithoutIPv4IsntBlocking() {
+        let read = reading(["1.1.1.1": .none, "151.101.0.1": .none,
+                            "2606:4700:4700::1111": .local("2001:db8::2"), "2a04:4e42::1": .local("2001:db8::2"),
+                            "64:ff9b::101:101": .local("2600:4041:583c:c400:b477:5a9:5519:aad6")],
+                           addresses: addresses + ["utun8: 2001:db8::2"])
+        XCTAssertNil(read.vpn)
+        XCTAssertNil(read.blocksOther)
+    }
+
+    /// The log line says what this reading's probes found, without probing again: an interface by
+    /// name, a no-route that counts as unknown on an iPhone with that family, an unknown.
+    func testTheProbesLineIsTheReadingsOwn() {
+        let line = Interfaces.describe([("1.1.1.1", .local("10.7.0.2"), nil), ("151.101.0.1", .local("10.7.0.2"), nil),
+                                        ("2606:4700:4700::1111", .none, 65), ("2a04:4e42::1", .unknown, 1)],
+                                       addresses: addresses)
+        XCTAssertEqual(line, "1.1.1.1 utun7, 151.101.0.1 utun7, 2606:4700:4700::1111 no route (65), counts as unknown, 2a04:4e42::1 unknown (1)")
+        let noPrefix = Interfaces.describe(Interfaces.internetProbes.map { ($0, .none, 65) }, addresses: ["utun7: 2001:db8::2"])
+        XCTAssertTrue(noPrefix.hasSuffix(", NAT64 prefix unknown"), noPrefix)
     }
 
     /// The Mac changing networks, 2026-12-08: for a second every probe had no route, then all left on

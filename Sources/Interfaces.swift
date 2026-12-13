@@ -78,23 +78,24 @@ enum Interfaces {
     }
 
     /// The VPN as `internetVPN` finds it and, when there's none, the one family a tunnel carries while
-    /// the other goes around it, so the screen can say why it doesn't count (#334).
+    /// the other goes around it, so the screen can say why it doesn't count (#334). Fork only: a
+    /// tunnel that blocks IPv6 (`blocksOther`), and what each probe found, for the log (`probes`).
     struct Reading: Equatable {
         var vpn: String?
         /// Only when `vpn` is nil, on an iPhone with routes for both families.
         var onlyFamily: Family?
-        /// Where each probe went, for the log: "1.1.1.1 utun4, 2606:4700:4700::1111 no route (49)".
-        /// Only from a live reading, and not compared: it says why, it isn't the answer. Fork only.
+        /// Where each probe went, from the routes this reading decided on: "1.1.1.1 utun4,
+        /// 2606:4700:4700::1111 no route (65), counts as unknown". Empty from an injected reading.
+        /// Fork only.
         var probes = ""
-        /// Only when `vpn` is nil: the tunnel that carries every probe of one family while every probe
-        /// of the other, which the iPhone has, finds no route, like Proton VPN on iOS, which turns IPv6
-        /// off. Nothing leaves around it, but a route can also fail for a moment (#330), so
-        /// `HotspotSession.checkVPN` counts it only once it holds. Fork only.
+        /// Only when `vpn` is nil, never with `onlyFamily`: the tunnel that carries every IPv4 probe
+        /// while every IPv6 probe, on an iPhone that has IPv6, finds no route. A company VPN on the
+        /// Mac did this (2026-12-09): it leaves IPv6 only interface-scoped defaults, so an unbound
+        /// socket, as Tether opens, has no IPv6 route and nothing leaves around the tunnel. A route
+        /// can also fail for a moment (#330), so `HotspotSession.checkVPN` counts it only once it
+        /// holds. Not the other way round: with no IPv4 route, devices' IPv4 leaves through NAT64
+        /// (nat64.go), which this doesn't follow. Fork only.
         var blocksOther: String?
-
-        static func == (a: Reading, b: Reading) -> Bool {
-            a.vpn == b.vpn && a.onlyFamily == b.onlyFamily && a.blocksOther == b.blocksOther
-        }
     }
 
     enum Family: String {
@@ -105,27 +106,34 @@ enum Interfaces {
 
     static func reading(nat64: () -> String?) -> Reading {
         let addresses = addresses()
-        var errors: [String: Int32] = [:]
+        var seen: [(host: String, route: Route, error: Int32?)] = []
         var reading = reading(nat64: nat64, addresses: addresses, route: { host in
             let (found, error) = probe(toward: host)
-            if let error { errors[host] = error }
+            seen.append((host, found, error))
             return found
         })
-        reading.probes = describe(errors: errors, addresses: addresses, nat64: nat64)
+        reading.probes = describe(seen, addresses: addresses)
         return reading
     }
 
-    /// Each probe's interface, or why it has none, by interface name rather than address, so the
-    /// line only changes when a route does (temporary IPv6 addresses come and go). Fork only.
-    static func describe(errors: [String: Int32], addresses: [String], nat64: () -> String?) -> String {
+    /// The probes this reading made, in order, by interface name rather than address, so the line
+    /// only changes when a route does (temporary IPv6 addresses come and go). A no-route for a family
+    /// the iPhone has says it counts as unknown, as `reading` counts it. Fork only.
+    static func describe(_ seen: [(host: String, route: Route, error: Int32?)], addresses: [String]) -> String {
         let lines = parse(addresses)
-        let ipv4 = internetProbes.filter { !$0.contains(":") }.contains { probe(toward: $0).route.isIPv4 }
-        let hosts = internetProbes + (ipv4 ? [] : [nat64Probe(prefix: nat64())].compactMap { $0 })
-        return hosts.map { host -> String in
-            if let error = errors[host] { return "\(host) no route (\(error))" }
-            guard case .local(let address) = probe(toward: host).route else { return "\(host) unknown" }
-            return "\(host) " + (lines.first { $0.address == address }?.name ?? "?")
-        }.joined(separator: ", ")
+        var said = seen.map { probe -> String in
+            let code = probe.error.map { " (\($0))" } ?? ""
+            switch probe.route {
+            case .local(let address): return "\(probe.host) " + (lines.first { $0.address == address }?.name ?? "?")
+            case .none:
+                let unknown = hasOwn(ipv6: probe.host.contains(":"), in: addresses) ? ", counts as unknown" : ""
+                return "\(probe.host) no route\(code)\(unknown)"
+            case .unknown: return "\(probe.host) unknown\(code)"
+            }
+        }
+        // No IPv4 route and no NAT64 probe: the server is still looking its prefix up.
+        if !seen.contains(where: { $0.route.isIPv4 }), seen.count == internetProbes.count { said.append("NAT64 prefix unknown") }
+        return said.joined(separator: ", ")
     }
 
     static func reading(nat64: () -> String?, addresses: [String], route: (String) -> Route) -> Reading {
@@ -150,18 +158,15 @@ enum Interfaces {
                        blocksOther: blockingTunnel(in: addresses, probes: Array(zip(internetProbes, found))))
     }
 
-    /// See `Reading.blocksOther`: a tunnel carries every probe of one family, and every probe of the
-    /// other finds no route on an iPhone that has an address of that family. Fork only.
+    /// See `Reading.blocksOther`: a tunnel carries every IPv4 probe, and every IPv6 probe finds no
+    /// route on an iPhone that has IPv6. Fork only.
     static func blockingTunnel(in addresses: [String], probes: [(host: String, route: Route)]) -> String? {
-        for ipv6 in [false, true] {
-            let carried = probes.filter { $0.host.contains(":") != ipv6 }.map(\.route)
-            let blocked = probes.filter { $0.host.contains(":") == ipv6 }.map(\.route)
-            guard hasOwn(ipv6: ipv6, in: addresses), !blocked.isEmpty, blocked.allSatisfy({ $0 == .none }) else { continue }
-            let local = carried.compactMap { if case .local(let address) = $0 { address } else { nil } }
-            guard !local.isEmpty, local.count == carried.count, let tunnel = vpn(in: addresses, local: local) else { continue }
-            return tunnel
-        }
-        return nil
+        let carried = probes.filter { !$0.host.contains(":") }.map(\.route)
+        let blocked = probes.filter { $0.host.contains(":") }.map(\.route)
+        guard hasOwn(ipv6: true, in: addresses), !blocked.isEmpty, blocked.allSatisfy({ $0 == .none }) else { return nil }
+        let local = carried.compactMap { if case .local(let address) = $0 { address } else { nil } }
+        guard !local.isEmpty, local.count == carried.count else { return nil }
+        return vpn(in: addresses, local: local)
     }
 
     /// The iPhone has an address of that family to reach the internet by, on cellular (pdp_ip) or
@@ -271,7 +276,7 @@ enum Interfaces {
     /// only picks the route.
     static func route(toward host: String) -> Route { probe(toward: host).route }
 
-    /// `route(toward:)`, with the errno when the socket or the connect failed, for the log.
+    /// `route(toward:)`, with the errno when the socket, the connect or getsockname failed, for the log.
     static func probe(toward host: String) -> (route: Route, error: Int32?) {
         var hints = addrinfo(ai_flags: AI_NUMERICHOST, ai_family: AF_UNSPEC, ai_socktype: SOCK_DGRAM, ai_protocol: 0,
                              ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
@@ -287,10 +292,13 @@ enum Interfaces {
         }
         var local = sockaddr_storage()
         var length = socklen_t(MemoryLayout<sockaddr_storage>.size)
-        let named = withUnsafeMutablePointer(to: &local) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &length) }
+        let (named, nameError) = withUnsafeMutablePointer(to: &local) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { pointer -> (Int32, Int32) in
+                let result = getsockname(fd, pointer, &length)
+                return (result, errno)
+            }
         }
-        guard named == 0 else { return (.unknown, errno) }
+        guard named == 0 else { return (.unknown, nameError) }
         var name = [CChar](repeating: 0, count: Int(NI_MAXHOST))
         let found = withUnsafePointer(to: &local) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {

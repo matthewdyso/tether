@@ -17,8 +17,8 @@ struct AddDeviceSheet: View {
     @Environment(\.dismiss) private var dismiss
     /// The device behind the code, see `AddDeviceFollow`.
     @State private var follow: AddDeviceFollow
-    /// Which way the device gets its config: a phone or tablet scans, a computer or a travel router
-    /// gets the file (#171).
+    /// Which way the device gets its config: an iPhone, iPad or Android phone scans (Android's code
+    /// differs, see `Kind`), a computer or a travel router gets the file (#171).
     @State private var kind = Kind.phone
     /// The device's name, typed once it connects and saved when the sheet closes.
     @State private var naming = AddDeviceNaming()
@@ -52,7 +52,10 @@ struct AddDeviceSheet: View {
         let replaced = (replacing ?? model.addDeviceReplaces).flatMap { id in model.wireGuardPeers.first { $0.id == id } }
         _replacing = State(initialValue: replaced)
         _follow = State(initialValue: AddDeviceFollow(follows: model.addDeviceFollows, ready: model.wireGuardReady?.id, replacing: replaced))
-        _kind = State(initialValue: model.addDeviceStartsOnComputer ? .computer : .phone)
+        // Fork only: a device on 172.20.10.1 on an IPv6-only carrier took IPv4 there, an Android
+        // phone or a PC, so its new config starts on Android rather than the iPhone's name.
+        let onIPv4 = replaced?.host == Hotspot.host && model.onIPv6OnlyCarrier
+        _kind = State(initialValue: model.addDeviceStartsOnComputer ? .computer : onIPv4 ? .android : .phone)
         // A new config is for a WireGuard device, so there's no question to come back to.
         _path = State(initialValue: replaced == nil ? model.addDeviceOpensOn.map { [$0] } ?? [] : [])
     }
@@ -451,18 +454,20 @@ struct AddDeviceSheet: View {
             .transition(.opacity)
     }
 
-    /// The device picks how it gets the config. The browser needs the hotspot, and on a carrier
-    /// with IPv6 only the code names the iPhone and shows before any device joins, see `HotspotSession.deviceHost`.
+    /// The device picks how it gets the config. The browser needs the hotspot, and on a carrier with
+    /// IPv6 only an iPhone's or iPad's code names the iPhone (Android's has 172.20.10.1) and shows
+    /// before any device joins, see `HotspotSession.deviceHost`.
     @ViewBuilder private func config(_ progress: AddDeviceProgress) -> some View {
         if let device = progress.device {
             note("\(device.name) has it")
         } else if let ready = model.wireGuardReady, let config = model.wireGuardConfig(for: ready, android: kind == .android) {
-            // Fork only: on an IPv6 hotspot an iPhone's or iPad's code and a computer's file name the
-            // iPhone, as before 1.13; Android's code has 172.20.10.1, which it reaches there.
+            // Fork only: on an IPv6-only carrier an iPhone's or iPad's code and a computer's file name
+            // the iPhone, as before 1.13; Android's code has 172.20.10.1, which Android reaches over
+            // IPv4 there.
             let code = ReadyCode.for(config)
             VStack(alignment: .leading, spacing: 14) {
                 if dynamicTypeSize.isAccessibilitySize {
-                    // A segmented control keeps its small text at every size, so here the two kinds
+                    // A segmented control keeps its small text at every size, so here the kinds
                     // are full-width buttons, one under the other (#176).
                     kindButton("iPhone or iPad", .phone, id: "add.kind.phone")
                     kindButton("Android", .android, id: "add.kind.android")
@@ -512,8 +517,9 @@ struct AddDeviceSheet: View {
                 .interpolation(.none)
                 .resizable()
                 .scaledToFit()
-                // Fork only: 280, not 200, so a phone's camera has bigger modules to read (WireGuard
-                // for Android's scanner missed a denser code at 200). Narrower screens shrink it.
+                // Fork only: up to 280, not 200, so a phone's camera gets bigger modules (WireGuard for
+                // Android's scanner missed the version-15 code at 200). The card and narrower screens
+                // shrink it.
                 .frame(maxWidth: 280)
                 // The QR standard's quiet zone, four modules or more, which dark paper doesn't give
                 // (#178). White in dark mode too, with the card's edge there instead of a shadow.
@@ -1111,8 +1117,9 @@ extension StepMark.Look {
     }
 }
 
-/// The ready device's QR code and file, made once for each config: a new ready device, or a new
-/// hotspot address. The sheet redraws every second with the speeds the model publishes, and making
+/// The ready device's QR code and file, made once for each config: a new ready device, a new
+/// hotspot address, or a switch between iPhone, iPad and Android. The QR code holds the config
+/// without its comments, see `WireGuardSetup.qrText`. The sheet redraws every second with the speeds the model publishes, and making
 /// them on each redraw cost a CIContext and a file write every second.
 @MainActor
 enum ReadyCode {

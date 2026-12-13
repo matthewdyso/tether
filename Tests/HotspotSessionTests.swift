@@ -783,6 +783,47 @@ final class HotspotSessionTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(session.wireGuardConfig(for: next)).contains("Endpoint = \(name()):51820\n"), "an iPhone's still names it")
     }
 
+    /// Fork only: looking at Android's code and going back doesn't make the iPhone's mixed. The
+    /// iPad that scans the named code then is saved on the name; an Android, over IPv4, on
+    /// 172.20.10.1.
+    func testLookingAtAndroidsCodeKeepsTheNamedCodesDevicesOnTheName() throws {
+        names = FakeHostName()
+        ipv6Only = true
+        makeSession()
+        address = "2607:fb91:30a5:968c::a"
+        session.syncWithHotspot()
+        session.openAddWindow()
+        let ready = try XCTUnwrap(session.wireGuardReady)
+        _ = session.wireGuardConfig(for: ready)
+        _ = session.wireGuardConfig(for: ready, android: true)
+        _ = session.wireGuardConfig(for: ready)
+        server.connected = [ready.address]
+        server.endpoints = [ready.address: "[2607:fb91:30a5:968c::99]:51820"]
+        session.sampleTraffic()
+        XCTAssertEqual(session.wireGuardPeers.map(\.host), [name()])
+
+        session.openAddWindow()
+        let next = try XCTUnwrap(session.wireGuardReady)
+        _ = session.wireGuardConfig(for: next)
+        _ = session.wireGuardConfig(for: next, android: true)
+        server.connected = [next.address]
+        server.endpoints = [next.address: "172.20.10.4:41234"]
+        session.sampleTraffic()
+        XCTAssertEqual(session.wireGuardPeers.last?.host, hotspot)
+    }
+
+    /// Fork only: Android's code follows the same rule as the others, none while there's no host a
+    /// device could use, so the sheet never shows only some kinds.
+    func testAndroidsCodeWaitsLikeTheOthers() throws {
+        names = nil
+        ipv6Only = true
+        makeSession()
+        session.openAddWindow()
+        let ready = try XCTUnwrap(session.wireGuardReady)
+        XCTAssertNil(session.wireGuardConfig(for: ready))
+        XCTAssertNil(session.wireGuardConfig(for: ready, android: true))
+    }
+
     /// Fork only: the commented address is the one Tether listens on now, not one from an earlier
     /// hotspot, which a router that swaps the lines couldn't reach.
     func testTheCommentedAddressIsOnlyTheCurrentOne() throws {
@@ -2379,9 +2420,10 @@ final class HotspotSessionTests: XCTestCase {
         XCTAssertEqual(session.connectedNow, [ipad.address])
     }
 
-    /// Fork only: a tunnel that carries IPv4 and blocks IPv6, like Proton VPN on iOS, counts as a VPN
-    /// once every reading has said so for 20 seconds; before, and as soon as a probe leaves around
-    /// it, it doesn't, so a route that fails for a moment (#330) never lets the devices through.
+    /// Fork only: a tunnel that carries IPv4 and blocks IPv6, like the company VPN recorded in
+    /// `InterfacesBlockingTests`, counts as a VPN once three readings over 20 seconds have said so;
+    /// before, and as soon as a reading doesn't, it doesn't, so a route that fails for a moment
+    /// (#330) never lets the devices through.
     func testATunnelThatBlocksTheOtherFamilyCountsOnceItHolds() throws {
         var saved = WireGuardSetup.new()
         let ipad = try XCTUnwrap(saved.addPeer(name: "iPad"))
@@ -2414,6 +2456,28 @@ final class HotspotSessionTests: XCTestCase {
         now += 15
         session.checkVPN()
         XCTAssertNil(session.vpnInterface, "and again for another tunnel")
+
+        // A full VPN in between ends a hold: a later single reading that blocks starts it again.
+        blocksOther = "utun9"
+        session.checkVPN()
+        vpn = "utun9"
+        blocksOther = nil
+        now += 60
+        session.checkVPN()
+        XCTAssertEqual(session.vpnInterface, "utun9")
+        vpn = nil
+        blocksOther = "utun9" // IPv6 fails for a moment (#330)
+        now += 5
+        session.checkVPN()
+        XCTAssertNil(session.vpnInterface, "not held over from before the full VPN")
+        XCTAssertTrue(session.blockedWithoutVPN)
+
+        // Two readings far apart don't make a hold.
+        now += 25
+        session.checkVPN()
+        now += 31
+        session.checkVPN()
+        XCTAssertNil(session.vpnInterface, "a 31 s gap starts it again")
     }
 
     /// Turning the switch on while a VPN is already on ends what the devices and the proxy have open:
