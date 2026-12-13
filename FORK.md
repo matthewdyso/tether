@@ -6,7 +6,7 @@ What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/teth
 
 - `fork-main` is upstream's `main` (`56f8abd`, v1.15.1 plus #416–#420) plus the fork's commits. Rebased 2026-12-07; the old branch is `backup/fork-main-pre-rebase-6`.
 - On the iPhone: build 830 (`2784bde`: Android choice, review fixes, Comment Sicko), installed 2026-12-13 at the user's request; **don't install on the phone** unless asked. Disconnect the Mac's company VPN first (it routes 192.168.1.0/24).
-- `swift test`: 982 pass (the live VPN check skips without `TETHER_LIVE_VPN`). Settings UI tests: 37 pass on the iPhone 18 Pro simulator (2026-12-07).
+- `swift test`: 983 pass (the live VPN check skips without `TETHER_LIVE_VPN`). Settings UI tests: 37 pass on the iPhone 18 Pro simulator (2026-12-07).
 
 ## Fork-only features
 
@@ -15,6 +15,7 @@ What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/teth
 | On an IPv6-only carrier every config names the iPhone (`tether-xxxx.local`), with the IPv6 address as a comment, as before 1.13 (#65) | `HotspotSession.swift` (`deviceHost`, `address(reachedFrom:)`, `codeGiven`), `WireGuardSetup.clientConfig(fallback:)` | Upstream names it only in a separate Mac link on the page |
 | Settings > Hotspot name: pick the `.local` name in place of `tether-xxxx` | `HostName.swift` (`PickedHostName`), `SettingsView.swift` | Upstream names it from the key only. The fork had it before 1.13 and lost it in that rebase; restored 2026-12-07 with the same Keychain item (`tether.hostname`) |
 | Add a device > Android: its code has `172.20.10.1` (iPhone/iPad keep the name) | `AddDeviceSheet.swift` (`Kind.android`), `HotspotSession.wireGuardConfig(for:android:)` | Upstream has one Phone or tablet code |
+| Main screen VPN line (Through a VPN / Checking / No VPN) with a check-again button | `MainView.swift` (`VPNStatusRow`), `VPNText.home`, `HotspotSession.vpnConfirming` | Upstream shows the VPN only in Settings and when devices are kept out |
 | Stop Tether and Get Tether Status Shortcuts actions | `Shortcuts.swift`, `ShortcutReply.swift` | Upstream has Is Tether Sharing?, List, Pause and Resume, not these |
 | Keep running with location, through calls, Siri and alarms | `LocationKeepAlive.swift`, Settings > Keep running | App Store-unfriendly, like the silent sound |
 | A copy of the settings in the Keychain, put back after an install clears the app's data | `SettingsBackup.swift` | Upstream 1.15 has a manual encrypted Backup file (#372) instead; both are kept |
@@ -38,14 +39,14 @@ Fork-only code was marked "Fork only" in comments; Comment Sicko removed most of
 
 - iPhone 18 Pro Max, iOS 27.2.1, T-Mobile (US Mobile), IPv6-only.
 - **QR code with the `.local` name:** an iPhone or iPad scans it and keeps connecting after the iPhone's IPv6 address changes. Worked, before the rebase.
-- **Proton VPN** reads as a VPN on build 822 (user, 2026-12-12); likely via the blocking rule, which since `1711c84` only accepts IPv4 through the tunnel with IPv6 blocked (the IPv6-only direction could leak IPv4 through NAT64).
-- **Android (LG V60, Android 13):** the QR now scans (`3022239`). The `.local` name never resolves in WireGuard; `172.20.10.1` connects. The Android choice (`46d2bd5`) isn't on the iPhone yet. `adb` is installed (Homebrew) for checks over USB.
+- **Proton VPN** reads as a VPN on build 822 (user, 2026-12-12). The blocking rule only accepts IPv4 via the tunnel with IPv6 blocked (`1711c84`).
+- **Android (LG V60, Android 13):** the QR now scans (`3022239`). The `.local` name never resolves in WireGuard; `172.20.10.1` connects. `adb` is installed (Homebrew) for checks over USB.
 
 ## Next
 
-1. **Proton:** connect it on the Mac, run `TETHER_LIVE_VPN=utun swift test --filter InterfacesLiveTests`, read the probes; see whether it's the same pattern.
-1. **Android:** install the Android choice when the user asks, scan Add a device > Android, check the handshake with `adb logcat | grep WireGuard/`.
-1. **Comment Sicko's 7 MUST KILL refactors** (listed in `e4bb4d0`'s body), if the user wants them. Then push (AddDeviceTests UI run pending).
+1. **Push and install `ef51208`** (main screen VPN line) when the user asks. The user is building a Share shortcut (Set Personal Hotspot On, Set VPN Proton Connect, Wait 5 s, Start Tether); Shortcuts can't be made from the app.
+1. **Android:** scan Add a device > Android on build 830; check with `adb logcat | grep WireGuard/`.
+1. **Comment Sicko's 7 MUST KILL refactors** (listed in `e4bb4d0`'s body), if the user wants them.
 2. **Try in use:** Stop Tether, Get Tether Status, Keep running with location, settings after a reinstall.
 4. **Maybe:** tidy up old local branches: `fork-main-new`, `backup/fork-main-pre-rebase*`, `65-mdns-spike`, `port-in-use`.
 
