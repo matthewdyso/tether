@@ -175,9 +175,7 @@ final class Model: ObservableObject {
     private let poster: NoticePoster
 
     private let session: HotspotSession
-    /// Settings > Hotspot name, see `PickedHostName`. In memory in a demo. Fork only.
     private let pickedHostName: PickedHostName
-    /// The settings' copy in the Keychain, nil in a demo, see `SettingsBackup`.
     private let settingsBackup: SettingsBackup?
     private static let logger = Logger(subsystem: "com.vsvirskyi.phoneshare", category: "tether")
     /// The log Settings shares, with the Go server's lines. A demo launch has its own, emptied at launch.
@@ -355,7 +353,6 @@ final class Model: ObservableObject {
         }
     }
 
-    /// Puts back settings an install dropped, before anything reads them.
     private static func settingsBackup(_ settings: UserDefaults) -> SettingsBackup {
         let backup = SettingsBackup(defaults: settings, domain: Bundle.main.bundleIdentifier ?? "", store: KeychainSecrets(service: SettingsBackup.service),
                                     log: Self.append)
@@ -541,18 +538,12 @@ final class Model: ObservableObject {
         session.shortcutState()
     }
 
-    /// See `HotspotSession.hotspotName`.
     var hotspotName: String? { session.hotspotName }
     var hotspotNameAnswered: Bool { session.hotspotNameAnswered }
-    /// See `HotspotSession.onIPv6OnlyCarrier`. Fork only.
     var onIPv6OnlyCarrier: Bool { session.onIPv6OnlyCarrierNow }
-    /// The name in Settings > Hotspot name, without .local, nil for the one from the key. Fork only.
     var pickedHotspotName: String? { pickedHostName.label }
-    /// See `HotspotSession.keyHotspotName`.
     var keyHotspotName: String? { session.keyHotspotName }
 
-    /// Picks the hotspot name, or the one from the key for an empty one, see `PickedHostName.pick`.
-    /// Fork only.
     func pickHotspotName(_ typed: String) -> PickedHostName.Pick {
         let before = pickedHostName.label
         let result = pickedHostName.pick(typed)

@@ -41,8 +41,6 @@ struct AddDeviceSheet: View {
     /// The Copied capsule at the bottom, after a copy button's tap (L4).
     @State private var copied: Date?
 
-    /// Fork only: Android apart from an iPhone or iPad, since its code points somewhere else, see
-    /// `HotspotSession.wireGuardConfig(for:android:)`.
     enum Kind: Hashable { case phone, android, computer }
 
     /// `replacing`: the device to give a new config to, from its screen (M1). Its name, limit, pause and
@@ -52,8 +50,6 @@ struct AddDeviceSheet: View {
         let replaced = (replacing ?? model.addDeviceReplaces).flatMap { id in model.wireGuardPeers.first { $0.id == id } }
         _replacing = State(initialValue: replaced)
         _follow = State(initialValue: AddDeviceFollow(follows: model.addDeviceFollows, ready: model.wireGuardReady?.id, replacing: replaced))
-        // Fork only: a device on 172.20.10.1 on an IPv6-only carrier took IPv4 there, an Android
-        // phone or a PC, so its new config starts on Android rather than the iPhone's name.
         let onIPv4 = replaced?.host == Hotspot.host && model.onIPv6OnlyCarrier
         _kind = State(initialValue: model.addDeviceStartsOnComputer ? .computer : onIPv4 ? .android : .phone)
         // A new config is for a WireGuard device, so there's no question to come back to.
@@ -461,9 +457,6 @@ struct AddDeviceSheet: View {
         if let device = progress.device {
             note("\(device.name) has it")
         } else if let ready = model.wireGuardReady, let config = model.wireGuardConfig(for: ready, android: kind == .android) {
-            // Fork only: on an IPv6-only carrier an iPhone's or iPad's code and a computer's file name
-            // the iPhone, as before 1.13; Android's code has 172.20.10.1, which Android reaches over
-            // IPv4 there.
             let code = ReadyCode.for(config)
             VStack(alignment: .leading, spacing: 14) {
                 if dynamicTypeSize.isAccessibilitySize {

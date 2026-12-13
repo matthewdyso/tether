@@ -202,13 +202,7 @@ final class HotspotSession {
     private var clockDay: Date? { willSet { willChange() } }
     /// mDNS for the iPhone's name on IPv6, see `HostName`. Nil gives the devices the address itself.
     private let hostName: HostNamePublishing?
-    /// The name picked in Settings, with .local, nil for the one from the key. Fork only.
     private let pickedHostName: @MainActor () -> String?
-    /// The ready code's key and the host a device would reach over IPv6 that Add a device showed for
-    /// it (the QR code and the shared file), so a device that connects with it is saved on the name,
-    /// see `claimReady`. `mixed` once the sheet showed that code with an IPv6 address too: the device
-    /// may have scanned either, so it's saved on the address it reached, and its row asks for a new
-    /// config after a change. Android's 172.20.10.1 isn't recorded: its handshake comes over IPv4.
     private var codeGiven: (key: Data, host: String, mixed: Bool)?
     /// What the cellular data has, like "pdp_ip0: IPv6, data line: LTE", read for the log when the
     /// hotspot goes away (#191).
@@ -258,10 +252,7 @@ final class HotspotSession {
     /// The interface the iPhone's internet goes out through when it's a VPN's, like utun5, nil when
     /// it isn't, see `Interfaces.internetVPN`. Read each round and when the network changes.
     private(set) var vpnInterface: String? { willSet { willChange() } }
-    /// The probes' line last logged, see `checkVPN`. Fork only.
     private var vpnProbesSaid = ""
-    /// A tunnel that blocks IPv6, see `Interfaces.Reading.blocksOther`: since when the readings have
-    /// said so, the last one that did, and how many. Fork only.
     private var blocking: (tunnel: String, since: Date, last: Date, readings: Int)?
     /// How long, and over how many readings, a tunnel that blocks IPv6 must hold before it counts: a
     /// route that fails for a moment (#330) comes back within seconds. A gap longer than
@@ -271,8 +262,6 @@ final class HotspotSession {
     static let blockingReadings = 3
     static let blockingGap: TimeInterval = 30
 
-    /// The tunnel that blocks IPv6 once it has held, see `blockingHolds`; nil before, and as soon as
-    /// a reading doesn't say so, a full VPN's included. Fork only.
     private func heldBlockingTunnel(_ tunnel: String?) -> String? {
         guard let tunnel else {
             blocking = nil
@@ -737,7 +726,6 @@ final class HotspotSession {
     func checkVPN() {
         vpnRead = true
         let reading = internetVPN()
-        // Every reading, a full VPN's too, so a hold never outlasts a reading that didn't say so.
         let held = heldBlockingTunnel(reading.vpn == nil ? reading.blocksOther : nil)
         let vpn = reading.vpn ?? held
         if vpn != vpnInterface {
@@ -745,8 +733,6 @@ final class HotspotSession {
             log(vpn.map { "the internet goes out through a VPN (\($0))\(blocks)" } ?? "the internet goes out without a VPN")
             vpnInterface = vpn
         }
-        // Fork only: why, once each time a route changes, so a "without a VPN" can be told apart
-        // from a probe that failed.
         if !reading.probes.isEmpty, reading.probes != vpnProbesSaid {
             log("VPN check: \(reading.probes)")
             vpnProbesSaid = reading.probes
@@ -1284,14 +1270,8 @@ final class HotspotSession {
         return onIPv6OnlyCarrier ? nil : Hotspot.host
     }
 
-    /// Devices reach the iPhone over IPv6: the carrier gives it IPv6 only, or Tether listens on its
-    /// IPv6 address. Fork only.
     private var ipv6Hotspot: Bool { onIPv6OnlyCarrier || (running && boundHost?.contains(":") == true) }
 
-    /// Configs name the iPhone: on an IPv6 hotspot, while mDNS can answer the name. Not without mDNS,
-    /// before the Local Network screen (nothing is answered yet), or while the name fails (taken by
-    /// another device, or refused): then a device told its name isn't answering gets the address
-    /// from Give it a new config, not the same name again. Fork only.
     private var namedHost: Bool {
         guard ipv6Hotspot, let hostName, localNetworkIntroduced() else { return false }
         return hostName.failure == nil
@@ -1309,8 +1289,6 @@ final class HotspotSession {
 
     /// The addresses Add a device > Computer shows for the config page, see `boundHosts`.
     var pageHosts: [String] {
-        // Addresses only: nothing answers the name before the hotspot has its IPv6 address, and a
-        // computer with IPv4 there can't look it up.
         running ? boundHosts : deviceHost.flatMap { HostName.isName($0) ? nil : [$0] } ?? []
     }
 
@@ -1322,10 +1300,6 @@ final class HotspotSession {
         return deviceHost
     }
 
-    /// The address a handshake ("ip:port", "[ip]:port") reached: 172.20.10.1 from IPv4 while Tether
-    /// listens there, else the IPv6 address it listens on. Unlike `host(reachedFrom:)` never the name,
-    /// which leads to the same IPv6 address, so a handshake can't tell whether the device's config
-    /// has the name or the address. Fork only: `claimReady` and `rememberHosts` decide that.
     private func address(reachedFrom client: String?) -> String? {
         if let ip = PeerStats.address(client), IPv4Address(ip) != nil, boundHosts.contains(Hotspot.host) { return Hotspot.host }
         if let boundHost, boundHost.contains(":") { return boundHost }
@@ -1348,15 +1322,10 @@ final class HotspotSession {
         return boundHost
     }
 
-    /// The carrier gives the iPhone IPv6 only, for Add a device's first choice. Fork only.
     var onIPv6OnlyCarrierNow: Bool { onIPv6OnlyCarrier }
 
-    /// The name for Get Tether Status in Shortcuts, with .local, whether or not mDNS answers it now.
-    /// Fork only.
     var hotspotName: String? { name }
-    /// The name from the server's key, for Settings > Hotspot name while none is picked. Fork only.
     var keyHotspotName: String? { devices.loaded ? HostName.name(for: devices.setup.serverPublicKey) : nil }
-    /// mDNS answers `hotspotName` with the address Tether listens on: only on an IPv6-only carrier.
     var hotspotNameAnswered: Bool { publishedName != nil }
 
     /// The iPhone's name: the one picked in Settings, or the one from the server's key. Nil until the
@@ -1366,8 +1335,6 @@ final class HotspotSession {
         return pickedHostName() ?? HostName.name(for: devices.setup.serverPublicKey)
     }
 
-    /// Settings > Hotspot name changed: mDNS answers the new name now, not next round, and a device
-    /// set up with the old one says it needs a new config. Fork only.
     func hostNameChanged() {
         followHostName()
         willChange()
@@ -1427,9 +1394,6 @@ final class HotspotSession {
     func wireGuardConfig(for ready: WireGuardSetup.Ready, android: Bool = false) -> String? {
         guard let base = deviceHost else { return nil }
         let host = android ? Hotspot.host : base
-        // Only a host a device reaches over IPv6 (the name or an IPv6 address) is recorded: a code
-        // reached over IPv4 is told apart by its handshake, so showing Android's code doesn't make
-        // the name's mixed. By the key, not the address: a new code can take the same address.
         if HostName.isName(host) || host.contains(":") {
             if let given = codeGiven, given.key == ready.publicKey {
                 codeGiven = (ready.publicKey, host, given.mixed || given.host != host)
@@ -1443,7 +1407,6 @@ final class HotspotSession {
     /// A config that names the iPhone carries its IPv6 address too, as a comment, for a device that
     /// can't look .local names up (Linux without nss-mdns). Fork only.
     private func wireGuardConfig(for ready: WireGuardSetup.Ready, host: String?) -> String? {
-        // Only the address Tether listens on now: one from an earlier session is gone.
         let fallback = host.map(HostName.isName) == true ? listeningIPv6 : nil
         return host.map { devices.setup.clientConfig(for: ready, host: $0, fallback: fallback) }
     }
@@ -1626,9 +1589,6 @@ final class HotspotSession {
               // from one just after it: only an earlier second counts.
               end == nil || reached.lastHandshake.map({ $0 < end!.wholeSecondsDown }) ?? true,
               let reachedAt = address(reachedFrom: reached.endpoint) else { return }
-        // A code that named the iPhone is saved on the name: over IPv6 a handshake can't tell them apart.
-        // Without a record of the code (Tether relaunched since it was shown), the code it would show
-        // now: named whenever the iPhone is named, see `deviceHost`.
         let given = codeGiven.flatMap { $0.key == ready.publicKey ? $0 : nil } ?? deviceHost.map { (key: ready.publicKey, host: $0, mixed: false) }
         let named = given.flatMap { !$0.mixed && HostName.isName($0.host) && reachedAt.contains(":") ? $0.host : nil }
         guard devices.claimReady(address: ready.address, host: named ?? reachedAt, replacing: replacing) else { return }

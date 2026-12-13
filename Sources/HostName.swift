@@ -19,8 +19,6 @@ enum HostName {
     /// Whether a device's saved host is a name, not an address.
     static func isName(_ host: String) -> Bool { host.hasSuffix(".local") }
 
-    /// A name as typed, made into a DNS label: lower case, without ".local", only letters, digits
-    /// and hyphens, not starting or ending with one, up to 63. Nil when it can't be one. Fork only.
     static func valid(_ typed: String) -> String? {
         var name = typed.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if name.hasSuffix(".local") { name.removeLast(".local".count) }
@@ -31,8 +29,6 @@ enum HostName {
     }
 }
 
-/// The name picked in Settings > Hotspot name, in place of `tether-xxxx`. Fork only.
-///
 /// Kept in its own Keychain item (service `tether.hostname`), apart from the setup, so a reinstall
 /// that drops the app's data keeps it. The fork had it before the 1.13 rebase, with the same item,
 /// so a name picked then comes back. A device set up with another name needs a new config, see
@@ -42,9 +38,7 @@ final class PickedHostName {
     static let service = "tether.hostname"
     private let store: SecretStore
     private let log: @MainActor (String) -> Void
-    /// What was read: nil until the Keychain could be read, then the label or nil for none.
     private var read: String??
-    /// The last read failure in the log, so each is said once.
     private var said: String?
 
     init(store: SecretStore, log: @escaping @MainActor (String) -> Void = { _ in }) {
@@ -59,7 +53,6 @@ final class PickedHostName {
         return read ?? nil
     }
 
-    /// The full name, with ".local", or nil for the one from the key.
     var name: String? { label.map { "\($0).local" } }
 
     private func readIfNeeded() {
@@ -78,15 +71,10 @@ final class PickedHostName {
 
     enum Pick: Equatable {
         case picked
-        /// Not a DNS label, see `HostName.valid`.
         case notAName
-        /// The Keychain couldn't be read or written. Nothing changed.
         case notSaved
     }
 
-    /// Picks `typed`, or goes back to the one from the key for an empty one. Anything but `.picked`
-    /// leaves the name as it was. While the saved one can't be read it refuses, so it never
-    /// writes over a name it hasn't seen.
     func pick(_ typed: String) -> Pick {
         let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         let picked = trimmed.isEmpty ? nil : HostName.valid(trimmed)

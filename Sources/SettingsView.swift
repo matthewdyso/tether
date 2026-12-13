@@ -43,12 +43,10 @@ struct SettingsView: View {
     /// The Notifications row's value. The switches are saved where `Notifier` reads them, which
     /// SwiftUI doesn't watch, so it's read again when their page closes and when iOS's answer changes.
     @State private var noticeSummary: String
-    /// Read by `KeepAliveWithLocation` each watcher round.
     @AppStorage private var keepRunningWithLocation: Bool
     /// Settings > Hotspot name as typed, empty for the one from the key. Saved on Return, see
     /// `Model.pickHotspotName`, on Return only: the List's rows come and go as it scrolls. Fork only.
     @State private var typedHotspotName: String
-    /// Why the last Return didn't pick it, nil once it did or the text changes.
     @State private var hotspotNameProblem: PickedHostName.Pick?
 
     init(model: Model) {
@@ -204,13 +202,12 @@ struct SettingsView: View {
 
     static let whenToStopHelp = "Idle means no device is connected and nothing goes through the proxy. Stopping saves battery, and at low battery only happens while the iPhone isn't charging. Open Tether to share again."
 
-    /// Fork only: location updates keep Tether running where the silent sound can't, see `KeepAliveWithLocation`.
     private var keepRunning: some View {
         Section {
             helpText(Self.keepRunningHelp, id: "location.footer")
             Toggle(isOn: $keepRunningWithLocation) { DashLabel("Keep running with location", note: "Through calls, Siri and alarms too.") }
                 .toggleStyle(.ink)
-                .onChange(of: keepRunningWithLocation) { model.syncWithHotspot() } // asks for location now, on screen
+                .onChange(of: keepRunningWithLocation) { model.syncWithHotspot() }
                 .accessibilityIdentifier("sharing.location")
         } header: {
             header("Keep running", help: "location.footer", info: "location")
@@ -312,7 +309,6 @@ struct SettingsView: View {
         .onDisappear { model.dnsChanged() }
     }
 
-    /// The iPhone's name on an IPv6-only hotspot, picked or from the key, see `PickedHostName`. Fork only.
     private var hotspotName: some View {
         Section {
             helpText(Self.hotspotNameHelp, id: "hotspotName.footer")
@@ -343,7 +339,6 @@ struct SettingsView: View {
     private func saveHotspotName() {
         let result = model.pickHotspotName(typedHotspotName)
         if result == .picked { typedHotspotName = model.pickedHotspotName ?? "" }
-        // After the text is tidied, whose change clears it.
         hotspotNameProblem = result == .picked ? nil : result
     }
 

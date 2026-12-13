@@ -6,19 +6,14 @@ import Foundation
 /// address its configs point at, while the Keychain keeps the devices. Foundation only, so
 /// `swift test` covers it.
 final class SettingsBackup {
-    /// The Keychain service of the copy, apart from the setup's.
     static let service = "tether.settings"
-    /// Set in the settings once they're saved or put back: a launch without it has lost them.
     static let marker = "settingsBackup.present"
 
     private let defaults: UserDefaults
     private let domain: String
     private let store: SecretStore
     private let log: (String) -> Void
-    /// The last copy saved, so an unchanged round writes nothing.
     private var saved: Data?
-    /// When the copy was last written: the data counts change nearly every round while devices
-    /// use data, so the Keychain is written at most once a minute.
     private var savedAt: Date?
     private let now: () -> Date
     static let saveEvery: TimeInterval = 60
@@ -27,7 +22,6 @@ final class SettingsBackup {
     /// that view's key is main-actor isolated. `testTheLocalNetworkIntroIsntPutBack` checks they match.
     static let notCopied: Set<String> = ["localNetworkIntroduced"]
 
-    /// `domain` is the settings' own, the app's bundle identifier for `.standard`.
     init(defaults: UserDefaults, domain: String, store: SecretStore, log: @escaping (String) -> Void = { _ in },
          now: @escaping () -> Date = Date.init) {
         self.now = now
@@ -37,8 +31,6 @@ final class SettingsBackup {
         self.log = log
     }
 
-    /// Puts the copy back when the settings were lost since it was made. Call it at launch, before
-    /// anything reads them. Says whether it did.
     @discardableResult
     func restoreIfLost() -> Bool {
         guard !defaults.bool(forKey: Self.marker) else { return false }
@@ -46,11 +38,10 @@ final class SettingsBackup {
         let loaded: Data?
         do { loaded = try store.load() } catch { return false }
         guard let data = loaded, !data.isEmpty else {
-            defaults.set(true, forKey: Self.marker) // nothing to put back: a first launch
+            defaults.set(true, forKey: Self.marker)
             return false
         }
         guard let copy = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
-            // The next save replaces it with the settings as they are.
             log("the settings' copy in the Keychain couldn't be read, so nothing was put back")
             defaults.set(true, forKey: Self.marker)
             return false
@@ -62,8 +53,6 @@ final class SettingsBackup {
         return true
     }
 
-    /// Saves the settings as they are now, when they changed since the last save.
-    /// Waits for `restoreIfLost` to have decided, so settings a reset dropped never replace the copy.
     func save() {
         if !defaults.bool(forKey: Self.marker) {
             restoreIfLost()

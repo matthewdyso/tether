@@ -84,9 +84,6 @@ enum Interfaces {
         var vpn: String?
         /// Only when `vpn` is nil, on an iPhone with routes for both families.
         var onlyFamily: Family?
-        /// Where each probe went, from the routes this reading decided on: "1.1.1.1 utun4,
-        /// 2606:4700:4700::1111 no route (65), counts as unknown". Empty from an injected reading.
-        /// Fork only.
         var probes = ""
         /// Only when `vpn` is nil, never with `onlyFamily`: the tunnel that carries every IPv4 probe
         /// while every IPv6 probe, on an iPhone that has IPv6, finds no route. A company VPN on the
@@ -116,9 +113,6 @@ enum Interfaces {
         return reading
     }
 
-    /// The probes this reading made, in order, by interface name rather than address, so the line
-    /// only changes when a route does (temporary IPv6 addresses come and go). A no-route for a family
-    /// the iPhone has says it counts as unknown, as `reading` counts it. Fork only.
     static func describe(_ seen: [(host: String, route: Route, error: Int32?)], addresses: [String]) -> String {
         let lines = parse(addresses)
         var said = seen.map { probe -> String in
@@ -131,7 +125,6 @@ enum Interfaces {
             case .unknown: return "\(probe.host) unknown\(code)"
             }
         }
-        // No IPv4 route and no NAT64 probe: the server is still looking its prefix up.
         if !seen.contains(where: { $0.route.isIPv4 }), seen.count == internetProbes.count { said.append("NAT64 prefix unknown") }
         return said.joined(separator: ", ")
     }
@@ -158,8 +151,6 @@ enum Interfaces {
                        blocksOther: blockingTunnel(in: addresses, probes: Array(zip(internetProbes, found))))
     }
 
-    /// See `Reading.blocksOther`: a tunnel carries every IPv4 probe, and every IPv6 probe finds no
-    /// route on an iPhone that has IPv6. Fork only.
     static func blockingTunnel(in addresses: [String], probes: [(host: String, route: Route)]) -> String? {
         let carried = probes.filter { !$0.host.contains(":") }.map(\.route)
         let blocked = probes.filter { $0.host.contains(":") }.map(\.route)
@@ -276,7 +267,6 @@ enum Interfaces {
     /// only picks the route.
     static func route(toward host: String) -> Route { probe(toward: host).route }
 
-    /// `route(toward:)`, with the errno when the socket, the connect or getsockname failed, for the log.
     static func probe(toward host: String) -> (route: Route, error: Int32?) {
         var hints = addrinfo(ai_flags: AI_NUMERICHOST, ai_family: AF_UNSPEC, ai_socktype: SOCK_DGRAM, ai_protocol: 0,
                              ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)

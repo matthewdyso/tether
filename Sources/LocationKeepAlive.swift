@@ -7,16 +7,13 @@ import CoreLocation
 /// which costs a little battery, and Tether never reads or keeps it. Fine for a personally installed
 /// app; App Store review would reject it, like the sound.
 final class KeepAliveWithLocation: NSObject, KeepAliveSound, CLLocationManagerDelegate {
-    /// Settings > Keep running with location, off at first.
     static let key = "keepAlive.location"
 
     private let sound: KeepAliveSound
     private let enabled: () -> Bool
     private let log: (String) -> Void
     private let manager = CLLocationManager()
-    /// Location updates run now.
     private(set) var locating = false
-    /// Wanted: the sound is on and so is the setting. Location starts once iOS allows it.
     private var wanted = false
     private var refusalLogged = false
 
@@ -34,11 +31,9 @@ final class KeepAliveWithLocation: NSObject, KeepAliveSound, CLLocationManagerDe
     }
 
     var playing: Bool { sound.playing }
-    /// Something keeps Tether running now: the sound, or location updates iOS still allows.
     var sounding: Bool { sound.sounding || locating }
     func takeInterruption() -> Bool { sound.takeInterruption() }
 
-    /// Each watcher round while the sound should play, so a change of the setting counts by the next.
     func start() {
         sound.start()
         follow(want: enabled())
@@ -85,7 +80,6 @@ final class KeepAliveWithLocation: NSObject, KeepAliveSound, CLLocationManagerDe
         log("location keeps Tether running too, through calls")
     }
 
-    /// Updates iOS no longer gives keep nothing running: `sounding` mustn't say they do.
     private func lost(_ why: String) {
         guard locating else { return }
         manager.stopUpdatingLocation()
@@ -101,7 +95,7 @@ final class KeepAliveWithLocation: NSObject, KeepAliveSound, CLLocationManagerDe
         }
     }
 
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {} // never read
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {}
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         // Denied comes when the permission went; other errors are passing and updates go on.

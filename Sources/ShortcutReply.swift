@@ -15,7 +15,6 @@ enum ShortcutReply {
         var stoppedByYou = false
         /// The battery stopped it, see `LowBatteryStop` (#311).
         var lowBattery = false
-        /// The internet goes out through a VPN, see `HotspotSession.vpnInterface`. Fork only, for Get Tether Status.
         var vpn = false
         /// The silent sound plays while the hotspot is on. Without it iOS suspends Tether as soon as
         /// the action ends, so it isn't sharing for long (#164).
@@ -58,16 +57,12 @@ enum ShortcutReply {
         }
     }
 
-    /// After Stop Tether. `stopped` is whether it stopped sharing now. From the background a Stop
-    /// always leaves Tether stopped, sharing or not, see `HotspotSession.stopNow`. Tether open on
-    /// screen doesn't stop: there, turning off Personal Hotspot is what stops it. Fork only.
     static func stop(stopped: Bool, _ state: State) -> String {
         if stopped { return "Tether stopped sharing. Open it, or run Start Tether, to share again." }
         if isStopped(state) { return status(state) }
         return "Tether is open, so it doesn't stop. Turn off Personal Hotspot to stop sharing."
     }
 
-    /// Tether stays stopped until it's opened or started: what Stop Tether gives a shortcut.
     static func isStopped(_ state: State) -> Bool { state.stoppedByYou || state.idleStopped || state.lowBattery }
 
     /// One device in Tether's list, for List Tether Devices and the device picker in Pause and
