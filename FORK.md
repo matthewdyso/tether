@@ -19,11 +19,12 @@ What this fork (matthewdyso/tether) adds on top of upstream (viktor-svirsky/teth
 | Keep running with location, through calls, Siri and alarms | `LocationKeepAlive.swift`, Settings > Keep running | App Store-unfriendly, like the silent sound |
 | A copy of the settings in the Keychain, put back after an install clears the app's data | `SettingsBackup.swift` | Upstream 1.15 has a manual encrypted Backup file (#372) instead; both are kept |
 
-Each one is marked "Fork only" in its doc comments.
+Fork-only code was marked "Fork only" in comments; Comment Sicko removed most of those (`e4bb4d0`), so `git diff origin/main` is the map now.
 
 ## Decisions
 
 - **Upstream's version wins where both exist.**
+- **Comment Sicko (pstack) on fork code only (2026-12-12, user's choice).** The fork's own comments are cut to platform/vendor gotchas and issue links; upstream's stay, so rebases don't conflict.
 - **Every config names the iPhone, as before 1.13 (2026-12-07)**, while mDNS answers it; Android excepted (below). `560e80e`, `691afbe`. No PR.
 - **The Keychain copy of settings stays next to upstream's Backup.**
 - **Signing (2026-12-03).** Free SideStore, or $99 Apple Developer Program; not cheap certificate sellers (`0cee79f`).
@@ -44,7 +45,7 @@ Each one is marked "Fork only" in its doc comments.
 
 1. **Proton:** connect it on the Mac, run `TETHER_LIVE_VPN=utun swift test --filter InterfacesLiveTests`, read the probes; see whether it's the same pattern.
 1. **Android:** install the Android choice when the user asks, scan Add a device > Android, check the handshake with `adb logcat | grep WireGuard/`.
-1. **Comment Sicko (pstack), option 3 chosen by the user:** deleting the fork's own comments in Sources/ (upstream's untouched); check, test, commit separately; then its MUST KILL refactor flags. Review fixes are in `1711c84`.
+1. **Comment Sicko's 7 MUST KILL refactors** (listed in `e4bb4d0`'s body), if the user wants them. Then push (AddDeviceTests UI run pending).
 2. **Try in use:** Stop Tether, Get Tether Status, Keep running with location, settings after a reinstall.
 4. **Maybe:** tidy up old local branches: `fork-main-new`, `backup/fork-main-pre-rebase*`, `65-mdns-spike`, `port-in-use`.
 
