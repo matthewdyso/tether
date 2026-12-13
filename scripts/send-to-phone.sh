@@ -9,6 +9,10 @@
 # Tether is closed first: SideStore's install hangs while Tether runs (README). Once the new build
 # is installed, Tether opens again.
 # DEVICE picks the iPhone by its UDID when more than one is paired.
+# SideStore installs through LocalDevVPN, so it's turned on first (localdevvpn://enable) and off
+# again once the build is in. iOS runs one VPN at a time, so another VPN on the iPhone (Proton,
+# say) drops while it's on and has to be turned on again. LOCALDEVVPN=skip leaves it alone,
+# LOCALDEVVPN_AFTER=on leaves it on afterwards.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -67,6 +71,22 @@ if locked; then
     for _ in $(seq 60); do locked || break; sleep 2; done
     locked && { echo "the iPhone stayed locked, nothing was sent" >&2; exit 1; }
 fi
+# LocalDevVPN's own URL commands (localdevvpn://enable, disable), from its LocalDevVPNApp.swift.
+localdevvpn() {
+    xcrun devicectl device process launch --device "$device" --terminate-existing \
+        --payload-url "localdevvpn://$1" "${LOCALDEVVPN_APP:-com.jkcoxson.LocalDevVPN}" >/dev/null 2>&1
+}
+vpn_on=
+if [[ ${LOCALDEVVPN:-on} != skip ]]; then
+    if localdevvpn enable; then
+        vpn_on=1
+        echo "turned LocalDevVPN on (any other VPN on the iPhone drops meanwhile)"
+        sleep 4 # the tunnel comes up a moment after the app opens
+    else
+        echo "couldn't open LocalDevVPN: turn it on by hand if SideStore can't install" >&2
+    fi
+fi
+
 before=$(bundle)
 close_tether
 
@@ -93,6 +113,10 @@ if [[ -n $host ]]; then
             if [[ -n $now && $now != "$before" && $(installed) == "$build" ]]; then
                 close_tether # a Tether that opened by itself meanwhile is the old one
                 installed_new=1
+                if [[ -n $vpn_on && ${LOCALDEVVPN_AFTER:-off} != on ]]; then
+                    localdevvpn disable && echo "turned LocalDevVPN off: turn your own VPN on again if you use one"
+                    sleep 1
+                fi
                 xcrun devicectl device process launch --device "$device" "${tether:-com.vsvirskyi.phoneshare}" >/dev/null 2>&1 || true
                 echo "installed build $build, and Tether is open again"
                 exit 0
