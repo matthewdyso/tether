@@ -44,6 +44,7 @@ Fork-only code was marked "Fork only" in comments; Comment Sicko removed most of
 
 ## Next
 
+1. **UI Sicko** (new `ui-sicko` skill in `matthewdyso/claude-skills`) is reporting on Tether's screens; show the user the findings by screen, upstream vs fork, and apply only what they accept.
 1. **Push and install `ef51208`** (main screen VPN line) when the user asks. The user is building a Share shortcut (Set Personal Hotspot On, Set VPN Proton Connect, Wait 5 s, Start Tether); Shortcuts can't be made from the app.
 1. **Android:** scan Add a device > Android on build 830; check with `adb logcat | grep WireGuard/`.
 1. **Comment Sicko's 7 MUST KILL refactors** (listed in `e4bb4d0`'s body), if the user wants them.
@@ -57,7 +58,7 @@ Fork-only code was marked "Fork only" in comments; Comment Sicko removed most of
   - The iPhone must be on Wi-Fi and unlocked; the script turns LocalDevVPN on and off itself.
   - When the iPhone lists as "connected" rather than "available (paired)", pass `DEVICE=<udid>`.
   - `IPA=path` sends a build made before.
-- **Claude hooks** (`scripts/claude/`): `session-context.sh` prints this file, the fork's commits and the newest body, capped at 9 KB (Claude Code previews only 2 KB past 10 KB), so keep this file under 6 KB. `stop-check.sh` asks to update it. Keep `.gitignore`'s `!.claude/settings.json` on a rebase.
+- **Claude hooks** (`scripts/claude/`): `session-context.sh` prints this file, the fork's 15 newest commits and the newest body, capped at 9 KB (Claude Code previews only 2 KB past 10 KB), so keep this file under 6 KB. `stop-check.sh` asks to update it. Keep `.gitignore`'s `!.claude/settings.json` on a rebase.
 - **Catch up with upstream:**
   - `git rebase` onto `origin/main` or the newest `origin/release-x.y`, whichever is newer.
   - Drop what upstream now has.
